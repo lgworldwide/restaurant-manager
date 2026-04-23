@@ -43,39 +43,42 @@
 }
 
 :root {
-  --primary: var(--color-blue-700);
-  --primary-foreground: var(--color-blue-50);
-  --sidebar-primary: var(--color-blue-600);
-  --sidebar-primary-foreground: var(--color-blue-50);
-  --chart-1: var(--color-blue-300);
-  --chart-2: var(--color-blue-500);
-  --chart-3: var(--color-blue-600);
-  --chart-4: var(--color-blue-700);
-  --chart-5: var(--color-blue-800);
-  --radius: 0.65rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.235 0.015 65);
+  --radius: 0.5rem;
+  /* Warm off-white background */
+  --background: oklch(0.98 0.005 80);
+  --foreground: oklch(0.18 0.02 250);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.235 0.015 65);
+  --card-foreground: oklch(0.18 0.02 250);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.235 0.015 65);
-  --secondary: oklch(0.98 0.001 286.375);
-  --secondary-foreground: oklch(0.4 0.015 65);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.141 0.005 285.823);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.623 0.214 259.815);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.235 0.015 65);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.623 0.214 259.815);
+  --popover-foreground: oklch(0.18 0.02 250);
+  /* Warm terracotta/rust primary */
+  --primary: oklch(0.52 0.18 25);
+  --primary-foreground: oklch(0.98 0.005 80);
+  --secondary: oklch(0.94 0.01 250);
+  --secondary-foreground: oklch(0.25 0.02 250);
+  --muted: oklch(0.94 0.01 250);
+  --muted-foreground: oklch(0.52 0.02 250);
+  --accent: oklch(0.92 0.04 80);
+  --accent-foreground: oklch(0.25 0.05 60);
+  --destructive: oklch(0.55 0.22 25);
+  --destructive-foreground: oklch(0.98 0.005 80);
+  --border: oklch(0.88 0.01 250);
+  --input: oklch(0.88 0.01 250);
+  --ring: oklch(0.52 0.18 25);
+  --chart-1: oklch(0.52 0.18 25);
+  --chart-2: oklch(0.6 0.15 160);
+  --chart-3: oklch(0.65 0.15 220);
+  --chart-4: oklch(0.7 0.15 80);
+  --chart-5: oklch(0.55 0.15 300);
+  /* Dark slate sidebar */
+  --sidebar: oklch(0.2 0.02 250);
+  --sidebar-foreground: oklch(0.88 0.01 250);
+  --sidebar-primary: oklch(0.52 0.18 25);
+  --sidebar-primary-foreground: oklch(0.98 0.005 80);
+  --sidebar-accent: oklch(0.28 0.02 250);
+  --sidebar-accent-foreground: oklch(0.92 0.01 250);
+  --sidebar-border: oklch(0.3 0.02 250);
+  --sidebar-ring: oklch(0.52 0.18 25);
 }
 
 .dark {
@@ -175,3 +178,28 @@
     }
   }
 }
+/* ─── Vendor badge colors ─────────────────────────────────────────────────── */
+.vendor-badge-S { background: oklch(0.55 0.18 220 / 0.12); color: oklch(0.3 0.18 220); border: 1px solid oklch(0.55 0.18 220 / 0.3); }
+.vendor-badge-R { background: oklch(0.55 0.18 160 / 0.12); color: oklch(0.3 0.18 160); border: 1px solid oklch(0.55 0.18 160 / 0.3); }
+.vendor-badge-G { background: oklch(0.6 0.18 80 / 0.12); color: oklch(0.38 0.14 60); border: 1px solid oklch(0.6 0.18 80 / 0.3); }
+.vendor-badge-M { background: oklch(0.55 0.18 300 / 0.12); color: oklch(0.3 0.18 300); border: 1px solid oklch(0.55 0.18 300 / 0.3); }
+
+/* ─── Status badge colors ─────────────────────────────────────────────────── */
+.status-draft { background: oklch(0.6 0.05 250 / 0.15); color: oklch(0.35 0.05 250); }
+.status-quantities_entered { background: oklch(0.65 0.12 220 / 0.15); color: oklch(0.3 0.12 220); }
+.status-optimized { background: oklch(0.65 0.15 160 / 0.15); color: oklch(0.3 0.15 160); }
+.status-approved { background: oklch(0.55 0.18 140 / 0.15); color: oklch(0.28 0.18 140); }
+.status-finalized { background: oklch(0.52 0.18 25 / 0.15); color: oklch(0.32 0.18 25); }
+
+/* ─── Best price highlight ────────────────────────────────────────────────── */
+.best-price-cell {
+  background: oklch(0.55 0.18 140 / 0.1);
+  color: oklch(0.28 0.18 140);
+  font-weight: 600;
+}
+
+/* ─── Scrollbar styling ───────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: oklch(0.7 0.01 250); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: oklch(0.6 0.01 250); }

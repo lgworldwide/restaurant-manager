@@ -4,34 +4,49 @@ import NotFound from "@/pages/NotFound";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import Home from "./pages/Home";
+import AppLayout from "./components/AppLayout";
+import Dashboard from "./pages/Dashboard";
+import ItemsPage from "./pages/ItemsPage";
+import PriceEntryPage from "./pages/PriceEntryPage";
+import PriceComparisonPage from "./pages/PriceComparisonPage";
+import OrderEntryPage from "./pages/OrderEntryPage";
+import OptimizationPage from "./pages/OptimizationPage";
+import ApprovalPage from "./pages/ApprovalPage";
+import PriceHistoryPage from "./pages/PriceHistoryPage";
+import DeliverySchedulePage from "./pages/DeliverySchedulePage";
+import VendorSettingsPage from "./pages/VendorSettingsPage";
+import OrdersListPage from "./pages/OrdersListPage";
 
 function Router() {
-  // make sure to consider if you need authentication for certain routes
   return (
-    <Switch>
-      <Route path={"/"} component={Home} />
-      <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
-      <Route component={NotFound} />
-    </Switch>
+    <AppLayout>
+      <Switch>
+        <Route path="/" component={Dashboard} />
+        <Route path="/restaurant/:slug" component={Dashboard} />
+        <Route path="/restaurant/:slug/items" component={ItemsPage} />
+        <Route path="/restaurant/:slug/orders" component={OrdersListPage} />
+        <Route path="/restaurant/:slug/orders/new" component={OrderEntryPage} />
+        <Route path="/restaurant/:slug/orders/:sessionId/quantities" component={OrderEntryPage} />
+        <Route path="/restaurant/:slug/orders/:sessionId/optimize" component={OptimizationPage} />
+        <Route path="/restaurant/:slug/orders/:sessionId/approve" component={ApprovalPage} />
+        <Route path="/restaurant/:slug/prices" component={PriceEntryPage} />
+        <Route path="/restaurant/:slug/comparison" component={PriceComparisonPage} />
+        <Route path="/restaurant/:slug/history" component={PriceHistoryPage} />
+        <Route path="/restaurant/:slug/schedule" component={DeliverySchedulePage} />
+        <Route path="/settings/vendors" component={VendorSettingsPage} />
+        <Route path="/404" component={NotFound} />
+        <Route component={NotFound} />
+      </Switch>
+    </AppLayout>
   );
 }
-
-// NOTE: About Theme
-// - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
-//   to keep consistent foreground/background color across components
-// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
 
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider
-        defaultTheme="light"
-        // switchable
-      >
+      <ThemeProvider defaultTheme="light">
         <TooltipProvider>
-          <Toaster />
+          <Toaster richColors position="top-right" />
           <Router />
         </TooltipProvider>
       </ThemeProvider>

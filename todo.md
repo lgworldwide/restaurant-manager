@@ -1,0 +1,43 @@
+# Restaurant Order Manager — TODO
+
+## Database & Backend
+- [x] Database schema: restaurants, vendors, items, vendor_items, price_entries, order_sessions, order_items, order_line_items
+- [x] Drizzle migration generated and applied
+- [x] Seed script: load Sangrias items from CSV (172 items)
+- [x] Seed script: load Tipsy Taco items from CSV (191 items, with vendor codes)
+- [x] Seed script: load 4 vendors with placeholder minimum order thresholds
+- [x] tRPC router: restaurants (list)
+- [x] tRPC router: vendors (list, update minimums)
+- [x] tRPC router: items (list by restaurant, search)
+- [x] tRPC router: prices (enter/update, bulk paste, image extraction via LLM)
+- [x] tRPC router: price history (list by item+vendor, trends)
+- [x] tRPC router: orders (create session, enter quantities, list)
+- [x] tRPC router: optimization (run engine, get suggested split)
+- [x] tRPC router: approval (override vendor assignment, finalize order)
+- [x] Delivery schedule logic (per restaurant, per vendor, per day)
+- [x] Order optimization engine (minimize cost, respect minimums)
+
+## Frontend
+- [x] Global theme: clean professional dark sidebar, warm accent colors
+- [x] DashboardLayout with sidebar navigation
+- [x] Restaurant switcher (Sangrias / Tipsy Taco tabs) in sidebar
+- [x] Home/Dashboard page with order status overview
+- [x] Items page: searchable master item list per restaurant
+- [x] Delivery Schedule page: calendar/grid showing vendor availability per day
+- [x] Weekly Order Entry page: enter quantities per item
+- [x] Vendor Settings page: edit minimum order thresholds
+- [x] Price Entry page: manual entry per vendor
+- [x] Price Entry: bulk copy-paste mode
+- [x] Price Entry: image/screenshot upload with LLM extraction
+- [x] Price Comparison Dashboard: table with all vendors, best price highlighted, savings shown
+- [x] Order Optimization page: run engine, view suggested vendor split
+- [x] Approval Workflow: review suggested orders, override individual items, finalize
+- [x] Price History page: per-item trend view with week-over-week changes
+- [x] Order status tracking (pending / optimized / approved / finalized)
+
+## Quality
+- [x] Vitest tests for optimization engine (8 tests passing)
+- [x] Vitest tests for auth logout
+- [ ] Vitest tests for delivery schedule logic
+- [x] Empty states for all pages
+- [x] Loading skeletons
