@@ -1,5 +1,5 @@
 import { useParams } from "wouter";
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ export default function PriceEntryPage() {
   const slug = params.slug ?? "sangrias";
   const restaurant = RESTAURANTS.find((r) => r.slug === slug) ?? RESTAURANTS[0]!;
   const [selectedVendorId, setSelectedVendorId] = useState<string>("");
+  const [autoSelected, setAutoSelected] = useState(false);
   const [weekOf] = useState(() => getWeekStart().toISOString());
   const [search, setSearch] = useState("");
   const [manualPrices, setManualPrices] = useState<Record<number, string>>({});
@@ -30,6 +31,24 @@ export default function PriceEntryPage() {
   const { data: items, isLoading } = trpc.items.listByRestaurant.useQuery({ restaurantSlug: slug });
   const { data: existingPrices } = trpc.prices.forWeek.useQuery({ restaurantSlug: slug, weekOf });
   const utils = trpc.useUtils();
+
+  // Auto-select Sysco (code 'S') when vendors load
+  useEffect(() => {
+    if (vendors && vendors.length > 0 && !autoSelected) {
+      const sysco = vendors.find((v) => v.code === 'S');
+      if (sysco) {
+        setSelectedVendorId(String(sysco.id));
+        setAutoSelected(true);
+      }
+    }
+  }, [vendors, autoSelected]);
+
+  // When restaurant changes, reset auto-select so Sysco is re-selected
+  useEffect(() => {
+    setAutoSelected(false);
+    setSelectedVendorId("");
+    setManualPrices({});
+  }, [slug]);
   const enterManual = trpc.prices.enterManual.useMutation({
     onSuccess: (data) => { toast.success(`Saved ${data.count} prices`); utils.prices.forWeek.invalidate(); utils.prices.latestAll.invalidate(); },
     onError: (e) => toast.error(e.message),
@@ -45,7 +64,10 @@ export default function PriceEntryPage() {
   });
   const existingPriceMap = useMemo(() => {
     const map: Record<string, number> = {};
-    for (const p of (existingPrices ?? [])) map[`${p.itemId}-${p.vendorId}`] = parseFloat(String(p.price));
+    for (const p of (existingPrices ?? [])) {
+      const price = parseFloat(String(p.price));
+      if (price > 0) map[`${p.itemId}-${p.vendorId}`] = price;
+    }
     return map;
   }, [existingPrices]);
   const filtered = useMemo(() => {
@@ -142,21 +164,22 @@ export default function PriceEntryPage() {
                 <div className="p-4 space-y-2">{Array.from({length:10}).map((_,i)=><Skeleton key={i} className="h-10 w-full"/>)}</div>
               ) : (
                 <div className="divide-y divide-border">
-                  {filtered.map((item) => {
+                  {filtered.map((item, idx) => {
                     const existingKey = selectedVendorId ? `${item.id}-${selectedVendorId}` : null;
                     const existingPrice = existingKey ? existingPriceMap[existingKey] : null;
-                    const currentVal = manualPrices[item.id] ?? "";
-                    const displayExisting = existingPrice && !manualPrices[item.id];
-                    const hasPrice = (currentVal && parseFloat(currentVal) > 0) || displayExisting;
+                    // Show existing price as the input value if user hasn't overridden it
+                    const userEdited = manualPrices[item.id] !== undefined;
+                    const displayValue = userEdited ? (manualPrices[item.id] ?? "") : (existingPrice ? existingPrice.toFixed(2) : "");
+                    const hasPrice = existingPrice !== null && existingPrice !== undefined;
                     return (
                       <div key={item.id} className={`flex items-center gap-3 px-4 py-2 ${hasPrice ? "bg-primary/5" : "hover:bg-muted/20"}`}>
-                        <span className="text-xs text-muted-foreground w-8 text-right flex-shrink-0">{item.sortOrder + 1}</span>
+                        <span className="text-xs text-muted-foreground w-8 text-right flex-shrink-0">{item.sortOrder < 999 ? item.sortOrder + 1 : idx + 1}</span>
                         <span className="text-sm flex-1">{item.name}</span>
-                        {displayExisting && <span className="text-xs text-muted-foreground">prev: ${existingPrice!.toFixed(2)}</span>}
+                        {hasPrice && !userEdited && <span className="text-xs text-green-600 font-medium">✓</span>}
                         <span className="text-sm text-muted-foreground">$</span>
-                        <Input type="number" min="0" step="0.01" placeholder={existingPrice ? existingPrice.toFixed(2) : "0.00"} value={manualPrices[item.id] ?? ""}
+                        <Input type="number" min="0" step="0.01" placeholder="0.00" value={displayValue}
                           onChange={(e) => setManualPrices((prev) => ({...prev, [item.id]: e.target.value}))}
-                          className={`w-28 text-right h-8 text-sm ${hasPrice ? "border-primary/50" : ""}`} disabled={!selectedVendorId}
+                          className={`w-28 text-right h-8 text-sm ${hasPrice ? "border-green-400/60 bg-green-50/30" : ""}`} disabled={!selectedVendorId}
                         />
                       </div>
                     );
