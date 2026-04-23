@@ -38,6 +38,6 @@
 ## Quality
 - [x] Vitest tests for optimization engine (8 tests passing)
 - [x] Vitest tests for auth logout
-- [ ] Vitest tests for delivery schedule logic
+- [x] Vitest tests for delivery schedule logic
 - [x] Empty states for all pages
 - [x] Loading skeletons
