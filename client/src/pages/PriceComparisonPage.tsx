@@ -18,8 +18,8 @@ export default function PriceComparisonPage() {
   const filtered = useMemo(() => {
     if (!data?.items) return [];
     const q = search.toLowerCase();
-    const m = data.matrix as Record<number, Record<number, { price: number }>>;
-    const itemsWithPrices = data.items.filter((item) => m[item.id] && Object.keys(m[item.id]).length > 0);
+    const m = data.matrix as Record<string, Record<string, { price: number }>>;
+    const itemsWithPrices = data.items.filter((item) => m[String(item.id)] && Object.keys(m[String(item.id)]).length > 0);
     return itemsWithPrices.filter((i) => i.name.toLowerCase().includes(q));
   }, [data, search]);
 
@@ -82,21 +82,21 @@ export default function PriceComparisonPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((item) => {
-                  const matrix = data?.matrix as Record<number, Record<number, { price: number; unit?: string | null; entryId: number }>> | undefined;
-                  const vendorPrices = matrix?.[item.id] ?? {};
-                  const bestPrices = data?.bestPrices as Record<number, { vendorId: number; price: number }> | undefined;
-                  const best = bestPrices?.[item.id];
+                {filtered.map((item, idx) => {
+                  const matrix = data?.matrix as Record<string, Record<string, { price: number; unit?: string | null; entryId: number }>> | undefined;
+                  const vendorPrices = matrix?.[String(item.id)] ?? {};
+                  const bestPrices = data?.bestPrices as Record<string, { vendorId: number; price: number }> | undefined;
+                  const best = bestPrices?.[String(item.id)];
                   const prices = Object.values(vendorPrices).map((v) => (v as { price: number }).price);
                   const maxPrice = prices.length > 1 ? Math.max(...prices) : null;
                   const savings = best && maxPrice ? maxPrice - best.price : 0;
                   return (
                     <tr key={item.id} className="border-b border-border last:border-0 hover:bg-muted/20">
-                      <td className="px-4 py-2 text-xs text-muted-foreground">{item.sortOrder + 1}</td>
+                      <td className="px-4 py-2 text-xs text-muted-foreground">{item.sortOrder < 999 ? item.sortOrder + 1 : idx + 1}</td>
                       <td className="px-4 py-2 font-medium">{item.name}</td>
                       {(data?.vendors ?? []).map((v) => {
-                        const priceData = vendorPrices[v.id];
-                        const isBest = best?.vendorId === v.id && priceData;
+                        const priceData = vendorPrices[String(v.id)];
+                        const isBest = best?.vendorId === v.id && !!priceData;
                         return (
                           <td key={v.id} className={`px-3 py-2 text-right ${isBest ? "best-price-cell" : ""}`}>
                             {priceData ? formatCurrency(priceData.price) : <span className="text-muted-foreground/30">—</span>}

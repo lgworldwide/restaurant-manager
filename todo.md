@@ -41,3 +41,12 @@
 - [x] Vitest tests for delivery schedule logic
 - [x] Empty states for all pages
 - [x] Loading skeletons
+
+## Data Import
+- [x] Import Sysco Purchase History CSV (280 items)
+- [x] Import Sysco Sarah's List CSV (315 items)
+- [x] Deduplicate by SUPC (417 unique items combined)
+- [x] Fuzzy-match to existing inventory (105 matched, 312 new items added per restaurant)
+- [x] Clear all test/sample data
+- [x] Insert 705 real Sysco price entries for week of Apr 20, 2026
+- [x] Fix price comparison matrix string key lookup bug
