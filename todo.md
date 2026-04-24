@@ -65,3 +65,14 @@
 - [x] Bar Catalog page: alphabetical by brand, grouped by type, sale price shown
 - [x] Inventory tracking: bottle count input, par level, reorder status badges
 - [x] Items with no price marked as "Price TBD"
+
+## Bar Improvements (Round 2)
+- [ ] Fix bar catalog layout/text overlap issues
+- [ ] Add price sort to bar catalog
+- [ ] Bar Dashboard page with analytics (bottle counts, low stock, inventory value)
+- [ ] Recipe section: create/edit drink recipes with ingredients + quantities
+- [ ] DB schema: bar_recipes, bar_recipe_ingredients tables
+- [ ] DB schema: bar_sales_sessions, bar_sales_items (Toast-ready model)
+- [ ] DB schema: bar_consumption_logs (inventory count snapshots for variance tracking)
+- [ ] tRPC routes for recipes (list, create, update, delete)
+- [ ] Wire Bar Dashboard and Recipes into sidebar navigation

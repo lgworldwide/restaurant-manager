@@ -658,5 +658,158 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { total: items.length, inStock, lowStock, outOfStock, needsReorder };
       }),
   }),
+
+  // ─── Bar Recipes ────────────────────────────────────────────────────────────
+  barRecipes: router({
+    list: publicProcedure
+      .input(z.object({ restaurantSlug: z.string() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const restaurant = await getRestaurantBySlug(input.restaurantSlug);
+        if (!restaurant) return [];
+        const { barRecipes, barRecipeIngredients, barItems } = await import("../drizzle/schema");
+        const { eq, asc } = await import("drizzle-orm");
+        const recipes = await db
+          .select()
+          .from(barRecipes)
+          .where(eq(barRecipes.restaurantId, restaurant.id))
+          .orderBy(asc(barRecipes.name));
+        // Load ingredients for each recipe
+        const result = await Promise.all(recipes.map(async (recipe) => {
+          const ingredients = await db
+            .select({
+              id: barRecipeIngredients.id,
+              recipeId: barRecipeIngredients.recipeId,
+              barItemId: barRecipeIngredients.barItemId,
+              ingredientName: barRecipeIngredients.ingredientName,
+              quantityOz: barRecipeIngredients.quantityOz,
+              unit: barRecipeIngredients.unit,
+              notes: barRecipeIngredients.notes,
+              sortOrder: barRecipeIngredients.sortOrder,
+              barItemBrand: barItems.brand,
+              barItemCategory: barItems.category,
+            })
+            .from(barRecipeIngredients)
+            .leftJoin(barItems, eq(barRecipeIngredients.barItemId, barItems.id))
+            .where(eq(barRecipeIngredients.recipeId, recipe.id))
+            .orderBy(asc(barRecipeIngredients.sortOrder));
+          return { ...recipe, ingredients };
+        }));
+        return result;
+      }),
+
+    create: publicProcedure
+      .input(z.object({
+        restaurantSlug: z.string(),
+        name: z.string().min(1),
+        category: z.string().optional(),
+        description: z.string().optional(),
+        glassType: z.string().optional(),
+        toastMenuItemName: z.string().optional(),
+        ingredients: z.array(z.object({
+          barItemId: z.number().nullable().optional(),
+          ingredientName: z.string().min(1),
+          quantityOz: z.string(),
+          unit: z.string().default("oz"),
+          notes: z.string().optional(),
+          sortOrder: z.number().default(0),
+        })),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const restaurant = await getRestaurantBySlug(input.restaurantSlug);
+        if (!restaurant) throw new Error("Restaurant not found");
+        const { barRecipes, barRecipeIngredients } = await import("../drizzle/schema");
+        const [result] = await db.insert(barRecipes).values({
+          restaurantId: restaurant.id,
+          name: input.name,
+          category: input.category ?? null,
+          description: input.description ?? null,
+          glassType: input.glassType ?? null,
+          toastMenuItemName: input.toastMenuItemName ?? null,
+        });
+        const recipeId = result.insertId;
+        if (input.ingredients.length > 0) {
+          await db.insert(barRecipeIngredients).values(
+            input.ingredients.map((ing, idx) => ({
+              recipeId,
+              barItemId: ing.barItemId ?? null,
+              ingredientName: ing.ingredientName,
+              quantityOz: ing.quantityOz,
+              unit: ing.unit,
+              notes: ing.notes ?? null,
+              sortOrder: ing.sortOrder ?? idx,
+            }))
+          );
+        }
+        return { success: true, recipeId };
+      }),
+
+    update: publicProcedure
+      .input(z.object({
+        recipeId: z.number(),
+        name: z.string().min(1),
+        category: z.string().optional(),
+        description: z.string().optional(),
+        glassType: z.string().optional(),
+        toastMenuItemName: z.string().optional(),
+        isActive: z.boolean().optional(),
+        ingredients: z.array(z.object({
+          id: z.number().optional(),
+          barItemId: z.number().nullable().optional(),
+          ingredientName: z.string().min(1),
+          quantityOz: z.string(),
+          unit: z.string().default("oz"),
+          notes: z.string().optional(),
+          sortOrder: z.number().default(0),
+        })),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { barRecipes, barRecipeIngredients } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(barRecipes)
+          .set({
+            name: input.name,
+            category: input.category ?? null,
+            description: input.description ?? null,
+            glassType: input.glassType ?? null,
+            toastMenuItemName: input.toastMenuItemName ?? null,
+            ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+          })
+          .where(eq(barRecipes.id, input.recipeId));
+        // Replace all ingredients
+        await db.delete(barRecipeIngredients).where(eq(barRecipeIngredients.recipeId, input.recipeId));
+        if (input.ingredients.length > 0) {
+          await db.insert(barRecipeIngredients).values(
+            input.ingredients.map((ing, idx) => ({
+              recipeId: input.recipeId,
+              barItemId: ing.barItemId ?? null,
+              ingredientName: ing.ingredientName,
+              quantityOz: ing.quantityOz,
+              unit: ing.unit,
+              notes: ing.notes ?? null,
+              sortOrder: ing.sortOrder ?? idx,
+            }))
+          );
+        }
+        return { success: true };
+      }),
+
+    delete: publicProcedure
+      .input(z.object({ recipeId: z.number() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { barRecipes, barRecipeIngredients } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.delete(barRecipeIngredients).where(eq(barRecipeIngredients.recipeId, input.recipeId));
+        await db.delete(barRecipes).where(eq(barRecipes.id, input.recipeId));
+        return { success: true };
+      }),
+  }),
 });
 export type AppRouter = typeof appRouter;

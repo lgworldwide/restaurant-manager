@@ -186,3 +186,112 @@ export const barInventory = mysqlTable("bar_inventory", {
 });
 export type BarInventory = typeof barInventory.$inferSelect;
 export type InsertBarInventory = typeof barInventory.$inferInsert;
+
+// ─── Bar Inventory Count Logs (snapshots for variance tracking) ───────────────
+// Each time a bar manager does a count, a snapshot is stored here.
+// Future: compare against sales data to detect overpouring/theft.
+export const barInventoryLogs = mysqlTable("bar_inventory_logs", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantId: int("restaurantId").notNull(),
+  barItemId: int("barItemId").notNull(),
+  countedAt: timestamp("countedAt").defaultNow().notNull(),
+  bottleCount: decimal("bottleCount", { precision: 6, scale: 1 }).notNull(),
+  countedBy: varchar("countedBy", { length: 128 }), // optional staff name
+  notes: text("notes"),
+});
+export type BarInventoryLog = typeof barInventoryLogs.$inferSelect;
+
+// ─── Bar Recipes ──────────────────────────────────────────────────────────────
+// A recipe is a named drink (e.g. "Classic Margarita") with a list of ingredients.
+// Used to calculate expected spirit consumption from Toast POS sales data.
+export const barRecipes = mysqlTable("bar_recipes", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantId: int("restaurantId").notNull(),
+  name: varchar("name", { length: 256 }).notNull(),         // e.g. "Classic Margarita"
+  category: varchar("category", { length: 64 }),            // e.g. "Margarita", "Shot", "Cocktail"
+  description: text("description"),
+  glassType: varchar("glassType", { length: 64 }),          // e.g. "Rocks", "Martini", "Shot"
+  isActive: boolean("isActive").default(true).notNull(),
+  // Toast POS menu item name — used to match against sales data in future
+  toastMenuItemName: varchar("toastMenuItemName", { length: 256 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type BarRecipe = typeof barRecipes.$inferSelect;
+export type InsertBarRecipe = typeof barRecipes.$inferInsert;
+
+// ─── Bar Recipe Ingredients ───────────────────────────────────────────────────
+// Each ingredient line in a recipe. Links to a bar_item (spirit) or a free-text
+// ingredient (e.g. "lime juice", "salt rim") that isn't tracked in bar_items.
+export const barRecipeIngredients = mysqlTable("bar_recipe_ingredients", {
+  id: int("id").autoincrement().primaryKey(),
+  recipeId: int("recipeId").notNull(),
+  // If the ingredient is a tracked spirit, link to bar_items; otherwise null
+  barItemId: int("barItemId"),
+  // Free-text name for non-spirit ingredients (lime juice, simple syrup, etc.)
+  ingredientName: varchar("ingredientName", { length: 256 }).notNull(),
+  // Quantity in oz (standard US bar measure)
+  quantityOz: decimal("quantityOz", { precision: 5, scale: 2 }).notNull(),
+  unit: varchar("unit", { length: 32 }).default("oz").notNull(), // oz, dash, splash, etc.
+  notes: text("notes"), // e.g. "fresh squeezed", "floated"
+  sortOrder: int("sortOrder").default(0).notNull(),
+});
+export type BarRecipeIngredient = typeof barRecipeIngredients.$inferSelect;
+export type InsertBarRecipeIngredient = typeof barRecipeIngredients.$inferInsert;
+
+// ─── Toast POS Sales Sessions (future integration) ────────────────────────────
+// When Toast CSV/data is uploaded, each upload creates a session here.
+// Each session covers a date range (e.g. one week of sales).
+export const barSalesSessions = mysqlTable("bar_sales_sessions", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantId: int("restaurantId").notNull(),
+  periodStart: timestamp("periodStart").notNull(),
+  periodEnd: timestamp("periodEnd").notNull(),
+  sourceFile: varchar("sourceFile", { length: 256 }),  // original filename
+  uploadedAt: timestamp("uploadedAt").defaultNow().notNull(),
+  notes: text("notes"),
+});
+export type BarSalesSession = typeof barSalesSessions.$inferSelect;
+
+// ─── Toast POS Sales Items (future integration) ───────────────────────────────
+// Individual menu items sold during a sales session.
+// toastMenuItemName is matched against barRecipes.toastMenuItemName to calculate
+// expected spirit consumption.
+export const barSalesItems = mysqlTable("bar_sales_items", {
+  id: int("id").autoincrement().primaryKey(),
+  salesSessionId: int("salesSessionId").notNull(),
+  restaurantId: int("restaurantId").notNull(),
+  toastMenuItemName: varchar("toastMenuItemName", { length: 256 }).notNull(),
+  quantitySold: int("quantitySold").notNull(),
+  // Resolved recipe link (null if no recipe match found)
+  recipeId: int("recipeId"),
+  // Calculated expected oz consumed = quantitySold × recipe total oz per spirit
+  expectedOzConsumed: decimal("expectedOzConsumed", { precision: 8, scale: 2 }),
+});
+export type BarSalesItem = typeof barSalesItems.$inferSelect;
+
+// ─── Bar Variance Reports (future: theft/overpouring detection) ───────────────
+// Computed when Toast sales data + inventory counts are both available for a period.
+// variance = expected_consumed - actual_consumed
+// Positive variance = more used than expected (overpouring or theft)
+// Negative variance = less used than expected (underpour or data gap)
+export const barVarianceReports = mysqlTable("bar_variance_reports", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantId: int("restaurantId").notNull(),
+  salesSessionId: int("salesSessionId").notNull(),
+  barItemId: int("barItemId").notNull(),
+  periodStart: timestamp("periodStart").notNull(),
+  periodEnd: timestamp("periodEnd").notNull(),
+  // From inventory count logs
+  openingBottleCount: decimal("openingBottleCount", { precision: 6, scale: 1 }),
+  closingBottleCount: decimal("closingBottleCount", { precision: 6, scale: 1 }),
+  bottlesReceived: decimal("bottlesReceived", { precision: 6, scale: 1 }).default("0"),
+  actualOzConsumed: decimal("actualOzConsumed", { precision: 8, scale: 2 }),
+  // From Toast sales × recipe
+  expectedOzConsumed: decimal("expectedOzConsumed", { precision: 8, scale: 2 }),
+  // variance = actualOzConsumed - expectedOzConsumed
+  varianceOz: decimal("varianceOz", { precision: 8, scale: 2 }),
+  variancePct: decimal("variancePct", { precision: 6, scale: 2 }),
+  generatedAt: timestamp("generatedAt").defaultNow().notNull(),
+});
+export type BarVarianceReport = typeof barVarianceReports.$inferSelect;

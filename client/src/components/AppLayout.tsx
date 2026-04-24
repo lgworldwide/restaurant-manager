@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, Package, DollarSign, BarChart3, ShoppingCart,
   Zap, CheckSquare, History, Calendar, Settings, ChevronRight,
-  UtensilsCrossed, Menu, X, TrendingUp, ListOrdered, Wine,
+  UtensilsCrossed, Menu, X, TrendingUp, ListOrdered, Wine, BookOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,9 @@ function getNavItems(slug: string): NavItem[] {
     { label: "Delivery Schedule", href: `/restaurant/${slug}/schedule`, icon: Calendar },
   ];
   if (slug === "tipsy-taco") {
-    items.push({ label: "Bar Catalog", href: `/restaurant/${slug}/bar`, icon: Wine, section: "Bar" });
+    items.push({ label: "Bar Dashboard", href: `/restaurant/${slug}/bar`, icon: Wine, section: "Bar" });
+    items.push({ label: "Catalog", href: `/restaurant/${slug}/bar/catalog`, icon: Package });
+    items.push({ label: "Recipes", href: `/restaurant/${slug}/bar/recipes`, icon: BookOpen });
   }
   return items;
 }
@@ -54,7 +56,9 @@ export default function AppLayout({ children }: Props) {
   const navItems = getNavItems(activeSlug);
 
   const isActive = (href: string) => {
+    // Exact match for restaurant root and bar root to avoid over-matching
     if (href === `/restaurant/${activeSlug}`) return location === href;
+    if (href === `/restaurant/${activeSlug}/bar`) return location === href;
     return location.startsWith(href);
   };
 
