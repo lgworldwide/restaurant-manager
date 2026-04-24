@@ -1,7 +1,6 @@
 import { useState, useMemo } from "react";
 import { useParams } from "wouter";
 import { trpc } from "@/lib/trpc";
-import { RESTAURANTS } from "@/lib/constants";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -31,8 +30,6 @@ import {
   Edit2,
   BarChart3,
   ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -178,7 +175,62 @@ function InventoryEditDialog({
   );
 }
 
-// ─── Item Row ─────────────────────────────────────────────────────────────────
+// ─── Mobile Card Item ─────────────────────────────────────────────────────────
+// Used on screens < md. Each item is a self-contained card with stacked info.
+function ItemCard({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
+  const status = getInventoryStatus(item);
+  const count = parseFloat(item.bottleCount ?? "0");
+  const par = parseFloat(item.parLevel ?? "2");
+  const fmtNum = (n: number) => n % 1 === 0 ? n.toFixed(0) : n.toFixed(1);
+
+  return (
+    <div className="flex items-start gap-3 px-4 py-3 hover:bg-muted/20 transition-colors">
+      {/* Left: type badge stacked above status */}
+      <div className="flex flex-col items-start gap-1.5 pt-0.5 shrink-0 w-24">
+        <span className={`inline-block text-xs font-medium border rounded-full px-2 py-0.5 leading-tight ${
+          CATEGORY_COLORS[item.category ?? "Other"] ?? "bg-gray-100 text-gray-700 border-gray-200"
+        }`}>
+          {item.category ?? "Other"}
+        </span>
+        <StatusBadge status={status} />
+      </div>
+
+      {/* Center: name + notes (takes all remaining space) */}
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium text-foreground leading-snug">{item.name}</p>
+        {item.notes && (
+          <p className="text-xs text-muted-foreground italic mt-0.5">{item.notes}</p>
+        )}
+        {/* Count / Par on mobile */}
+        <p className="text-xs text-muted-foreground mt-1">
+          Stock: <span className="font-medium text-foreground">{fmtNum(count)}</span>
+          <span className="text-muted-foreground"> / par {fmtNum(par)}</span>
+        </p>
+      </div>
+
+      {/* Right: price + edit button */}
+      <div className="flex flex-col items-end gap-2 shrink-0">
+        {item.salePrice ? (
+          <span className="text-sm font-bold text-foreground">
+            ${parseFloat(item.salePrice).toFixed(2)}
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground italic">TBD</span>
+        )}
+        <button
+          onClick={() => onEdit(item)}
+          className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+          title="Update inventory"
+        >
+          <Edit2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Desktop Table Row ────────────────────────────────────────────────────────
+// Used on screens >= md. Columns: type | variant | pour price | count/par | status | edit
 function ItemRow({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
   const status = getInventoryStatus(item);
   const count = parseFloat(item.bottleCount ?? "0");
@@ -186,10 +238,10 @@ function ItemRow({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void
   const fmtNum = (n: number) => n % 1 === 0 ? n.toFixed(0) : n.toFixed(1);
 
   return (
-    <div className="grid grid-cols-[minmax(100px,140px)_1fr_90px_90px_80px_36px] items-center gap-2 px-4 py-2.5 hover:bg-muted/20 transition-colors">
+    <div className="hidden md:grid md:grid-cols-[130px_1fr_100px_100px_90px_36px] items-center gap-3 px-4 py-2.5 hover:bg-muted/20 transition-colors">
       {/* Type badge */}
       <div>
-        <span className={`inline-block text-xs font-medium border rounded-full px-2 py-0.5 truncate max-w-full ${
+        <span className={`inline-block text-xs font-medium border rounded-full px-2 py-0.5 ${
           CATEGORY_COLORS[item.category ?? "Other"] ?? "bg-gray-100 text-gray-700 border-gray-200"
         }`}>
           {item.category ?? "Other"}
@@ -236,6 +288,20 @@ function ItemRow({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void
   );
 }
 
+// ─── Combined Item (renders mobile card OR desktop row) ───────────────────────
+function Item({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
+  return (
+    <>
+      {/* Mobile card (hidden on md+) */}
+      <div className="md:hidden">
+        <ItemCard item={item} onEdit={onEdit} />
+      </div>
+      {/* Desktop row (hidden below md) */}
+      <ItemRow item={item} onEdit={onEdit} />
+    </>
+  );
+}
+
 // ─── Brand Group ──────────────────────────────────────────────────────────────
 function BrandGroup({ brand, items, onEdit, sortField }: {
   brand: string;
@@ -273,12 +339,15 @@ function BrandGroup({ brand, items, onEdit, sortField }: {
 
   return (
     <div className="border border-border rounded-lg overflow-hidden bg-card">
+      {/* Brand header */}
       <button
-        className="w-full flex items-center justify-between px-4 py-2.5 bg-muted/40 hover:bg-muted/60 transition-colors text-left"
+        className="w-full flex items-center justify-between px-4 py-3 bg-muted/40 hover:bg-muted/60 transition-colors text-left"
         onClick={() => setExpanded(!expanded)}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          {expanded ? <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />}
+          {expanded
+            ? <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
+            : <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />}
           <span className="font-semibold text-foreground truncate">{brand}</span>
           <span className="text-xs text-muted-foreground shrink-0">{items.length}v</span>
         </div>
@@ -288,10 +357,22 @@ function BrandGroup({ brand, items, onEdit, sortField }: {
         </div>
       </button>
 
+      {/* Desktop column headers — only visible inside expanded group on md+ */}
+      {expanded && (
+        <div className="hidden md:grid md:grid-cols-[130px_1fr_100px_100px_90px_36px] gap-3 px-4 py-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide border-b border-border bg-muted/10">
+          <div>Type</div>
+          <div>Variant</div>
+          <div className="text-right">Pour Price</div>
+          <div className="text-center">Count / Par</div>
+          <div>Status</div>
+          <div></div>
+        </div>
+      )}
+
       {expanded && (
         <div className="divide-y divide-border">
           {sortedItems.map((item) => (
-            <ItemRow key={item.id} item={item} onEdit={onEdit} />
+            <Item key={item.id} item={item} onEdit={onEdit} />
           ))}
         </div>
       )}
@@ -327,7 +408,6 @@ export default function BarCatalogPage() {
       const s = search.toLowerCase();
       result = result.filter((i) => i.brand.toLowerCase().includes(s) || i.name.toLowerCase().includes(s));
     }
-    // Top-level sort (for category view and flat sort)
     if (sortField === "price-asc") {
       result = [...result].sort((a, b) => {
         const pa = a.salePrice ? parseFloat(a.salePrice) : Infinity;
@@ -397,19 +477,23 @@ export default function BarCatalogPage() {
   }
 
   return (
-    <div className="p-6 max-w-5xl">
+    <div className="p-4 md:p-6 max-w-5xl">
       {/* Header */}
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex items-start justify-between gap-3 mb-5">
         <div className="flex items-center gap-3">
           <Wine className="w-7 h-7 text-amber-600 shrink-0" />
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Bar Catalog</h1>
+            <h1 className="text-xl md:text-2xl font-bold text-foreground">Bar Catalog</h1>
             <p className="text-muted-foreground text-sm">Tipsy Taco — Tequila &amp; Spirits</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant={viewMode === "brand" ? "default" : "outline"} size="sm" onClick={() => setViewMode("brand")}>By Brand</Button>
-          <Button variant={viewMode === "category" ? "default" : "outline"} size="sm" onClick={() => setViewMode("category")}>By Type</Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button variant={viewMode === "brand" ? "default" : "outline"} size="sm" onClick={() => setViewMode("brand")}>
+            By Brand
+          </Button>
+          <Button variant={viewMode === "category" ? "default" : "outline"} size="sm" onClick={() => setViewMode("category")}>
+            By Type
+          </Button>
         </div>
       </div>
 
@@ -423,8 +507,8 @@ export default function BarCatalogPage() {
             { icon: <XCircle className="w-4 h-4 text-red-600" />, label: "Out of Stock", value: stats.outOfStock, cls: "text-red-700" },
           ].map((s) => (
             <Card key={s.label} className="border-border">
-              <CardContent className="p-4">
-                <div className="flex items-center gap-2 mb-1">{s.icon}<span className="text-xs text-muted-foreground">{s.label}</span></div>
+              <CardContent className="p-3 md:p-4">
+                <div className="flex items-center gap-1.5 mb-1">{s.icon}<span className="text-xs text-muted-foreground">{s.label}</span></div>
                 <div className={`text-2xl font-bold ${s.cls}`}>{s.value}</div>
               </CardContent>
             </Card>
@@ -444,44 +528,40 @@ export default function BarCatalogPage() {
         </div>
       )}
 
-      {/* Filters + Sort */}
-      <div className="flex flex-wrap gap-3 mb-4">
-        <div className="relative flex-1 min-w-48">
+      {/* Filters + Sort — stack on mobile, row on desktop */}
+      <div className="flex flex-col sm:flex-row gap-2 mb-4">
+        <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input placeholder="Search brand or variant..." value={search}
-            onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+          <Input
+            placeholder="Search brand or variant..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9"
+          />
         </div>
-        <Select value={filterCategory} onValueChange={setFilterCategory}>
-          <SelectTrigger className="w-44">
-            <SelectValue placeholder="All categories" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All categories</SelectItem>
-            {categories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Select value={sortField} onValueChange={(v) => setSortField(v as SortField)}>
-          <SelectTrigger className="w-44">
-            <ArrowUpDown className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
-            <SelectValue placeholder="Sort by" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="brand">Sort: Brand A–Z</SelectItem>
-            <SelectItem value="price-asc">Sort: Price Low → High</SelectItem>
-            <SelectItem value="price-desc">Sort: Price High → Low</SelectItem>
-            <SelectItem value="status">Sort: Needs Attention First</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Column headers */}
-      <div className="grid grid-cols-[minmax(100px,140px)_1fr_90px_90px_80px_36px] gap-2 px-4 py-2 text-xs font-medium text-muted-foreground uppercase tracking-wide border-b border-border mb-1">
-        <div>Type</div>
-        <div>Variant</div>
-        <div className="text-right">Pour Price</div>
-        <div className="text-center">Count / Par</div>
-        <div>Status</div>
-        <div></div>
+        <div className="flex gap-2">
+          <Select value={filterCategory} onValueChange={setFilterCategory}>
+            <SelectTrigger className="flex-1 sm:w-40">
+              <SelectValue placeholder="All categories" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All categories</SelectItem>
+              {categories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={sortField} onValueChange={(v) => setSortField(v as SortField)}>
+            <SelectTrigger className="flex-1 sm:w-44">
+              <ArrowUpDown className="w-3.5 h-3.5 mr-1.5 text-muted-foreground shrink-0" />
+              <SelectValue placeholder="Sort by" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="brand">Brand A–Z</SelectItem>
+              <SelectItem value="price-asc">Price: Low → High</SelectItem>
+              <SelectItem value="price-desc">Price: High → Low</SelectItem>
+              <SelectItem value="status">Needs Attention First</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* Brand view */}
@@ -511,10 +591,21 @@ export default function BarCatalogPage() {
                 }`}>{category}</span>
                 <span className="text-xs text-muted-foreground">{catItems.length} item{catItems.length !== 1 ? "s" : ""}</span>
               </div>
-              <div className="border border-border rounded-lg overflow-hidden bg-card divide-y divide-border">
-                {[...catItems].sort((a, b) => a.brand.localeCompare(b.brand)).map((item) => (
-                  <ItemRow key={item.id} item={item} onEdit={setEditItem} />
-                ))}
+              <div className="border border-border rounded-lg overflow-hidden bg-card">
+                {/* Desktop column headers */}
+                <div className="hidden md:grid md:grid-cols-[130px_1fr_100px_100px_90px_36px] gap-3 px-4 py-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide border-b border-border bg-muted/10">
+                  <div>Type</div>
+                  <div>Variant</div>
+                  <div className="text-right">Pour Price</div>
+                  <div className="text-center">Count / Par</div>
+                  <div>Status</div>
+                  <div></div>
+                </div>
+                <div className="divide-y divide-border">
+                  {[...catItems].sort((a, b) => a.brand.localeCompare(b.brand)).map((item) => (
+                    <Item key={item.id} item={item} onEdit={setEditItem} />
+                  ))}
+                </div>
               </div>
             </div>
           ))}

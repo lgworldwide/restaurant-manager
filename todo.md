@@ -76,3 +76,8 @@
 - [x] DB schema: bar_consumption_logs (inventory count snapshots for variance tracking)
 - [x] tRPC routes for recipes (list, create, update, delete)
 - [x] Wire Bar Dashboard and Recipes into sidebar navigation
+
+## Bar Catalog Mobile Responsiveness (Round 3)
+- [x] Rework Bar Catalog to card-based layout on mobile (stacked info per item, no column overlap)
+- [x] Keep table layout on desktop (md+ breakpoint)
+- [x] Ensure variant names, pour prices, count/par never overlap on any screen size
