@@ -296,38 +296,31 @@ export const barVarianceReports = mysqlTable("bar_variance_reports", {
 });
 export type BarVarianceReport = typeof barVarianceReports.$inferSelect;
 
-// ─── Tequila Profiles (Education Database) ────────────────────────────────────
-// Stores detailed flavor profiles, distillery info, and educational content
-// for each spirit in the bar catalog. Linked to bar_items by brand+name.
+// ─── Tequila Education Profiles ───────────────────────────────────────────────
+// Staff education database: flavor profiles, ratings, distillery info for all
+// tequila/mezcal/liqueur bottles in the bar catalog.
 export const tequilaProfiles = mysqlTable("tequila_profiles", {
   id: int("id").autoincrement().primaryKey(),
-  // Links to bar_items by brand + name (variant)
-  brand: varchar("brand", { length: 128 }).notNull(),
-  variant: varchar("variant", { length: 256 }).notNull(),
-  spiritType: varchar("spiritType", { length: 64 }).notNull(), // "Tequila", "Mezcal", "Liqueur"
-  // Distillery & Origin
-  distilleryName: varchar("distilleryName", { length: 256 }),
-  nomNumber: varchar("nomNumber", { length: 32 }),             // e.g. "NOM-1492"
-  region: varchar("region", { length: 128 }),                  // e.g. "Jalisco Highlands (Los Altos)"
-  agaveType: varchar("agaveType", { length: 128 }),            // e.g. "Blue Weber Agave"
-  productionMethod: text("productionMethod"),                  // cooking, crushing, distillation notes
-  abv: decimal("abv", { precision: 4, scale: 2 }),             // e.g. 0.40 for 40%
-  ageStatement: varchar("ageStatement", { length: 256 }),      // e.g. "Aged 8 months in American white oak"
-  // Tasting Notes
+  brand: varchar("brand", { length: 100 }).notNull(),
+  variant: varchar("variant", { length: 150 }).notNull(),
+  spiritType: varchar("spiritType", { length: 50 }).default("Tequila"),
+  distilleryName: varchar("distilleryName", { length: 200 }),
+  nomNumber: varchar("nomNumber", { length: 20 }),
+  region: varchar("region", { length: 100 }),
+  agaveType: varchar("agaveType", { length: 100 }),
+  productionMethod: text("productionMethod"),
+  abv: decimal("abv", { precision: 5, scale: 2 }),
+  ageStatement: varchar("ageStatement", { length: 200 }),
   nose: text("nose"),
   palate: text("palate"),
   finish: text("finish"),
-  flavorTags: varchar("flavorTags", { length: 512 }),          // comma-separated: "citrus,vanilla,oak"
-  // Ratings
-  ratingScore: int("ratingScore"),                             // 0-100
-  ratingSource: varchar("ratingSource", { length: 128 }),      // "Tequila Matchmaker", "Wine Enthusiast"
-  // Recognition
+  flavorTags: text("flavorTags"),
+  ratingScore: int("ratingScore"),
+  ratingSource: varchar("ratingSource", { length: 100 }),
   awards: text("awards"),
-  priceRange: varchar("priceRange", { length: 64 }),           // retail bottle price e.g. "$45-$55"
-  // Staff Education
+  priceRange: varchar("priceRange", { length: 50 }),
   funFact: text("funFact"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 export type TequilaProfile = typeof tequilaProfiles.$inferSelect;
-export type InsertTequilaProfile = typeof tequilaProfiles.$inferInsert;

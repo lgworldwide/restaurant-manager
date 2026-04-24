@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useParams } from "wouter";
+import { useParams, Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ import {
   ChevronDown,
   ChevronRight,
   Edit2,
+  GraduationCap,
   BarChart3,
   ArrowUpDown,
   X as XIcon,
@@ -164,7 +165,7 @@ function InventoryEditDialog({
 
 // ─── Search Result Item (Mobile Card) ────────────────────────────────────────
 // Used in search results on mobile. Brand name is the headline.
-function SearchResultCard({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
+function SearchResultCard({ item, onEdit, restaurantSlug }: { item: BarItem; onEdit: (i: BarItem) => void; restaurantSlug: string }) {
   const status = getInventoryStatus(item);
   const count = parseFloat(item.bottleCount ?? "0");
   const par = parseFloat(item.parLevel ?? "2");
@@ -202,9 +203,16 @@ function SearchResultCard({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem
         ) : (
           <span className="text-xs text-muted-foreground italic">TBD</span>
         )}
-        <button onClick={() => onEdit(item)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Update inventory">
-          <Edit2 className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex items-center gap-0.5">
+          <Link href={`/restaurant/${restaurantSlug}/bar/tequila-profiles?search=${encodeURIComponent(item.brand)}`}>
+            <button className="p-1.5 rounded hover:bg-amber-50 text-amber-400 hover:text-amber-700 transition-colors" title="View tequila profile">
+              <GraduationCap className="w-3.5 h-3.5" />
+            </button>
+          </Link>
+          <button onClick={() => onEdit(item)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Update inventory">
+            <Edit2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -212,7 +220,7 @@ function SearchResultCard({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem
 
 // ─── Search Result Item (Desktop Row) ────────────────────────────────────────
 // Used in search results on desktop. Brand + variant in same cell.
-function SearchResultRow({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
+function SearchResultRow({ item, onEdit, restaurantSlug }: { item: BarItem; onEdit: (i: BarItem) => void; restaurantSlug: string }) {
   const status = getInventoryStatus(item);
   const count = parseFloat(item.bottleCount ?? "0");
   const par = parseFloat(item.parLevel ?? "2");
@@ -259,27 +267,34 @@ function SearchResultRow({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem)
       {/* Status */}
       <div><StatusBadge status={status} /></div>
 
-      {/* Edit */}
-      <button onClick={() => onEdit(item)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Update inventory">
-        <Edit2 className="w-3.5 h-3.5" />
-      </button>
+      {/* Profile + Edit */}
+      <div className="flex items-center gap-0.5">
+        <Link href={`/restaurant/${restaurantSlug}/bar/tequila-profiles?search=${encodeURIComponent(item.brand)}`}>
+          <button className="p-1.5 rounded hover:bg-amber-50 text-amber-400 hover:text-amber-700 transition-colors" title="View tequila profile">
+            <GraduationCap className="w-3.5 h-3.5" />
+          </button>
+        </Link>
+        <button onClick={() => onEdit(item)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Update inventory">
+          <Edit2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
     </div>
   );
 }
 
 // ─── Combined Search Result (renders both mobile card and desktop row) ────────
-function SearchResultItem({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
+function SearchResultItem({ item, onEdit, restaurantSlug }: { item: BarItem; onEdit: (i: BarItem) => void; restaurantSlug: string }) {
   return (
     <>
-      <div className="md:hidden"><SearchResultCard item={item} onEdit={onEdit} /></div>
-      <SearchResultRow item={item} onEdit={onEdit} />
+      <div className="md:hidden"><SearchResultCard item={item} onEdit={onEdit} restaurantSlug={restaurantSlug} /></div>
+      <SearchResultRow item={item} onEdit={onEdit} restaurantSlug={restaurantSlug} />
     </>
   );
 }
 
 // ─── Grouped Browse Item (Mobile Card) ───────────────────────────────────────
 // Used in grouped browse mode (no search active). Brand is implied by the group header.
-function BrowseItemCard({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
+function BrowseItemCard({ item, onEdit, restaurantSlug }: { item: BarItem; onEdit: (i: BarItem) => void; restaurantSlug: string }) {
   const status = getInventoryStatus(item);
   const count = parseFloat(item.bottleCount ?? "0");
   const par = parseFloat(item.parLevel ?? "2");
@@ -309,16 +324,23 @@ function BrowseItemCard({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) 
         ) : (
           <span className="text-xs text-muted-foreground italic">TBD</span>
         )}
-        <button onClick={() => onEdit(item)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Update inventory">
-          <Edit2 className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex items-center gap-0.5">
+          <Link href={`/restaurant/${restaurantSlug}/bar/tequila-profiles?search=${encodeURIComponent(item.brand)}`}>
+            <button className="p-1.5 rounded hover:bg-amber-50 text-amber-400 hover:text-amber-700 transition-colors" title="View tequila profile">
+              <GraduationCap className="w-3.5 h-3.5" />
+            </button>
+          </Link>
+          <button onClick={() => onEdit(item)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Update inventory">
+            <Edit2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
     </div>
   );
 }
 
 // ─── Grouped Browse Item (Desktop Row) ───────────────────────────────────────
-function BrowseItemRow({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
+function BrowseItemRow({ item, onEdit, restaurantSlug }: { item: BarItem; onEdit: (i: BarItem) => void; restaurantSlug: string }) {
   const status = getInventoryStatus(item);
   const count = parseFloat(item.bottleCount ?? "0");
   const par = parseFloat(item.parLevel ?? "2");
@@ -349,25 +371,32 @@ function BrowseItemRow({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) =
         <span className="text-xs text-muted-foreground"> / {fmtNum(par)}</span>
       </div>
       <div><StatusBadge status={status} /></div>
-      <button onClick={() => onEdit(item)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Update inventory">
-        <Edit2 className="w-3.5 h-3.5" />
-      </button>
+      <div className="flex items-center gap-0.5">
+        <Link href={`/restaurant/${restaurantSlug}/bar/tequila-profiles?search=${encodeURIComponent(item.brand)}`}>
+          <button className="p-1.5 rounded hover:bg-amber-50 text-amber-400 hover:text-amber-700 transition-colors" title="View tequila profile">
+            <GraduationCap className="w-3.5 h-3.5" />
+          </button>
+        </Link>
+        <button onClick={() => onEdit(item)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Update inventory">
+          <Edit2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
     </div>
   );
 }
 
-function BrowseItem({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
+function BrowseItem({ item, onEdit, restaurantSlug }: { item: BarItem; onEdit: (i: BarItem) => void; restaurantSlug: string }) {
   return (
     <>
-      <div className="md:hidden"><BrowseItemCard item={item} onEdit={onEdit} /></div>
-      <BrowseItemRow item={item} onEdit={onEdit} />
+      <div className="md:hidden"><BrowseItemCard item={item} onEdit={onEdit} restaurantSlug={restaurantSlug} /></div>
+      <BrowseItemRow item={item} onEdit={onEdit} restaurantSlug={restaurantSlug} />
     </>
   );
 }
 
 // ─── Brand Group (browse mode only) ──────────────────────────────────────────
-function BrandGroup({ brand, items, onEdit, sortField }: {
-  brand: string; items: BarItem[]; onEdit: (i: BarItem) => void; sortField: SortField;
+function BrandGroup({ brand, items, onEdit, sortField, restaurantSlug }: {
+  brand: string; items: BarItem[]; onEdit: (i: BarItem) => void; sortField: SortField; restaurantSlug: string;
 }) {
   const [expanded, setExpanded] = useState(true);
 
@@ -405,7 +434,7 @@ function BrandGroup({ brand, items, onEdit, sortField }: {
             <div>Type</div><div>Variant</div><div className="text-right">Pour Price</div><div className="text-center">Count / Par</div><div>Status</div><div></div>
           </div>
           <div className="divide-y divide-border">
-            {sortedItems.map((item) => <BrowseItem key={item.id} item={item} onEdit={onEdit} />)}
+            {sortedItems.map((item) => <BrowseItem key={item.id} item={item} onEdit={onEdit} restaurantSlug={restaurantSlug} />)}
           </div>
         </>
       )}
@@ -649,7 +678,7 @@ export default function BarCatalogPage() {
               </div>
               <div className="divide-y divide-border">
                 {filtered.map((item) => (
-                  <SearchResultItem key={item.id} item={item} onEdit={setEditItem} />
+                  <SearchResultItem key={item.id} item={item} onEdit={setEditItem} restaurantSlug={restaurantSlug} />
                 ))}
               </div>
             </>
@@ -667,7 +696,7 @@ export default function BarCatalogPage() {
             </div>
           ) : (
             brandGroups.map(([brand, brandItems]) => (
-              <BrandGroup key={brand} brand={brand} items={brandItems} onEdit={setEditItem} sortField={sortField} />
+              <BrandGroup key={brand} brand={brand} items={brandItems} onEdit={setEditItem} sortField={sortField} restaurantSlug={restaurantSlug} />
             ))
           )}
         </div>
@@ -690,7 +719,7 @@ export default function BarCatalogPage() {
                 <div className="divide-y divide-border">
                   {[...catItems].sort((a, b) => a.brand.localeCompare(b.brand)).map((item) => (
                     // In category view, brand is not obvious from the group header, so use SearchResultItem which shows brand
-                    <SearchResultItem key={item.id} item={item} onEdit={setEditItem} />
+                    <SearchResultItem key={item.id} item={item} onEdit={setEditItem} restaurantSlug={restaurantSlug} />
                   ))}
                 </div>
               </div>
