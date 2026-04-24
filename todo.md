@@ -67,12 +67,12 @@
 - [x] Items with no price marked as "Price TBD"
 
 ## Bar Improvements (Round 2)
-- [ ] Fix bar catalog layout/text overlap issues
-- [ ] Add price sort to bar catalog
-- [ ] Bar Dashboard page with analytics (bottle counts, low stock, inventory value)
-- [ ] Recipe section: create/edit drink recipes with ingredients + quantities
-- [ ] DB schema: bar_recipes, bar_recipe_ingredients tables
-- [ ] DB schema: bar_sales_sessions, bar_sales_items (Toast-ready model)
-- [ ] DB schema: bar_consumption_logs (inventory count snapshots for variance tracking)
-- [ ] tRPC routes for recipes (list, create, update, delete)
-- [ ] Wire Bar Dashboard and Recipes into sidebar navigation
+- [x] Fix bar catalog layout/text overlap issues
+- [x] Add price sort to bar catalog
+- [x] Bar Dashboard page with analytics (bottle counts, low stock, inventory value)
+- [x] Recipe section: create/edit drink recipes with ingredients + quantities
+- [x] DB schema: bar_recipes, bar_recipe_ingredients tables
+- [x] DB schema: bar_sales_sessions, bar_sales_items (Toast-ready model)
+- [x] DB schema: bar_consumption_logs (inventory count snapshots for variance tracking)
+- [x] tRPC routes for recipes (list, create, update, delete)
+- [x] Wire Bar Dashboard and Recipes into sidebar navigation

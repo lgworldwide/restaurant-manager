@@ -211,7 +211,7 @@ function RecipeFormDialog({
         ingredientName: i.isSpirit
           ? ((barItems.find((b) => b.id === i.barItemId)?.brand ?? "") + " " + (barItems.find((b) => b.id === i.barItemId)?.name ?? "")).trim()
           : i.ingredientName,
-        quantityOz: i.quantityOz || "1",
+        quantityOz: parseFloat(i.quantityOz) || 1,
         unit: i.unit,
         notes: i.notes || undefined,
         sortOrder: idx,
