@@ -811,5 +811,92 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { success: true };
       }),
   }),
+
+  tequilaProfiles: router({
+    list: publicProcedure
+      .input(z.object({
+        search: z.string().optional(),
+        region: z.string().optional(),
+        flavorTag: z.string().optional(),
+        minRating: z.number().optional(),
+        productionMethod: z.string().optional(),
+        spiritType: z.string().optional(),
+        sortBy: z.enum(['brand', 'rating', 'region', 'abv']).optional(),
+        sortDir: z.enum(['asc', 'desc']).optional(),
+      }).optional())
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const { sql, and, gte, like, or } = await import('drizzle-orm');
+        const { tequilaProfiles } = await import('../drizzle/schema');
+        const conditions: any[] = [];
+        if (input?.search) {
+          const s = `%${input.search}%`;
+          conditions.push(
+            or(
+              like(tequilaProfiles.brand, s),
+              like(tequilaProfiles.variant, s),
+              like(tequilaProfiles.distilleryName, s),
+              like(tequilaProfiles.region, s),
+              like(tequilaProfiles.flavorTags, s),
+            )
+          );
+        }
+        if (input?.region) conditions.push(like(tequilaProfiles.region, `%${input.region}%`));
+        if (input?.flavorTag) conditions.push(like(tequilaProfiles.flavorTags, `%${input.flavorTag}%`));
+        if (input?.minRating) conditions.push(gte(tequilaProfiles.ratingScore, input.minRating));
+        if (input?.spiritType) conditions.push(like(tequilaProfiles.spiritType, `%${input.spiritType}%`));
+        const rows = await db.select().from(tequilaProfiles)
+          .where(conditions.length > 0 ? and(...conditions) : undefined);
+        const sortBy = input?.sortBy ?? 'brand';
+        const sortDir = input?.sortDir ?? 'asc';
+        return rows.sort((a, b) => {
+          let av: any, bv: any;
+          if (sortBy === 'rating') { av = a.ratingScore ?? 0; bv = b.ratingScore ?? 0; }
+          else if (sortBy === 'region') { av = a.region ?? ''; bv = b.region ?? ''; }
+          else if (sortBy === 'abv') { av = Number(a.abv ?? 0); bv = Number(b.abv ?? 0); }
+          else { av = `${a.brand} ${a.variant}`; bv = `${b.brand} ${b.variant}`; }
+          if (av < bv) return sortDir === 'asc' ? -1 : 1;
+          if (av > bv) return sortDir === 'asc' ? 1 : -1;
+          return 0;
+        });
+      }),
+
+    getByBrandVariant: publicProcedure
+      .input(z.object({ brand: z.string(), variant: z.string() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return null;
+        const { eq, and, like } = await import('drizzle-orm');
+        const { tequilaProfiles } = await import('../drizzle/schema');
+        const rows = await db.select().from(tequilaProfiles)
+          .where(and(
+            like(tequilaProfiles.brand, `%${input.brand}%`),
+            like(tequilaProfiles.variant, `%${input.variant}%`)
+          ))
+          .limit(1);
+        return rows[0] ?? null;
+      }),
+
+    getFlavorTags: publicProcedure.query(async () => {
+      const db = await getDb();
+      if (!db) return [];
+      const { tequilaProfiles } = await import('../drizzle/schema');
+      const rows = await db.select({ flavorTags: tequilaProfiles.flavorTags }).from(tequilaProfiles);
+      const tagSet = new Set<string>();
+      rows.forEach(r => r.flavorTags?.split(',').forEach(t => tagSet.add(t.trim())));
+      return Array.from(tagSet).sort();
+    }),
+
+    getRegions: publicProcedure.query(async () => {
+      const db = await getDb();
+      if (!db) return [];
+      const { tequilaProfiles } = await import('../drizzle/schema');
+      const rows = await db.select({ region: tequilaProfiles.region }).from(tequilaProfiles);
+      const regionSet = new Set<string>();
+      rows.forEach(r => { if (r.region) regionSet.add(r.region); });
+      return Array.from(regionSet).sort();
+    }),
+  }),
 });
 export type AppRouter = typeof appRouter;

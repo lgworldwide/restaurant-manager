@@ -19,6 +19,7 @@ import OrdersListPage from "./pages/OrdersListPage";
 import BarCatalogPage from "./pages/BarCatalogPage";
 import BarDashboardPage from "./pages/BarDashboardPage";
 import BarRecipesPage from "./pages/BarRecipesPage";
+import TequilaProfilesPage from "./pages/TequilaProfilesPage";
 function Router() {
   return (
     <AppLayout>
@@ -38,6 +39,7 @@ function Router() {
         <Route path="/restaurant/:restaurant/bar" component={BarDashboardPage} />
         <Route path="/restaurant/:restaurant/bar/catalog" component={BarCatalogPage} />
         <Route path="/restaurant/:restaurant/bar/recipes" component={BarRecipesPage} />
+        <Route path="/restaurant/:restaurant/bar/tequila-profiles" component={TequilaProfilesPage} />
         <Route path="/settings/vendors" component={VendorSettingsPage} />
         <Route path="/404" component={NotFound} />
         <Route component={NotFound} />

@@ -295,3 +295,39 @@ export const barVarianceReports = mysqlTable("bar_variance_reports", {
   generatedAt: timestamp("generatedAt").defaultNow().notNull(),
 });
 export type BarVarianceReport = typeof barVarianceReports.$inferSelect;
+
+// ─── Tequila Profiles (Education Database) ────────────────────────────────────
+// Stores detailed flavor profiles, distillery info, and educational content
+// for each spirit in the bar catalog. Linked to bar_items by brand+name.
+export const tequilaProfiles = mysqlTable("tequila_profiles", {
+  id: int("id").autoincrement().primaryKey(),
+  // Links to bar_items by brand + name (variant)
+  brand: varchar("brand", { length: 128 }).notNull(),
+  variant: varchar("variant", { length: 256 }).notNull(),
+  spiritType: varchar("spiritType", { length: 64 }).notNull(), // "Tequila", "Mezcal", "Liqueur"
+  // Distillery & Origin
+  distilleryName: varchar("distilleryName", { length: 256 }),
+  nomNumber: varchar("nomNumber", { length: 32 }),             // e.g. "NOM-1492"
+  region: varchar("region", { length: 128 }),                  // e.g. "Jalisco Highlands (Los Altos)"
+  agaveType: varchar("agaveType", { length: 128 }),            // e.g. "Blue Weber Agave"
+  productionMethod: text("productionMethod"),                  // cooking, crushing, distillation notes
+  abv: decimal("abv", { precision: 4, scale: 2 }),             // e.g. 0.40 for 40%
+  ageStatement: varchar("ageStatement", { length: 256 }),      // e.g. "Aged 8 months in American white oak"
+  // Tasting Notes
+  nose: text("nose"),
+  palate: text("palate"),
+  finish: text("finish"),
+  flavorTags: varchar("flavorTags", { length: 512 }),          // comma-separated: "citrus,vanilla,oak"
+  // Ratings
+  ratingScore: int("ratingScore"),                             // 0-100
+  ratingSource: varchar("ratingSource", { length: 128 }),      // "Tequila Matchmaker", "Wine Enthusiast"
+  // Recognition
+  awards: text("awards"),
+  priceRange: varchar("priceRange", { length: 64 }),           // retail bottle price e.g. "$45-$55"
+  // Staff Education
+  funFact: text("funFact"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type TequilaProfile = typeof tequilaProfiles.$inferSelect;
+export type InsertTequilaProfile = typeof tequilaProfiles.$inferInsert;

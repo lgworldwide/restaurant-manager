@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, Package, DollarSign, BarChart3, ShoppingCart,
   Zap, CheckSquare, History, Calendar, Settings, ChevronRight,
-  UtensilsCrossed, Menu, X, TrendingUp, ListOrdered, Wine, BookOpen,
+  UtensilsCrossed, Menu, X, TrendingUp, ListOrdered, Wine, BookOpen, GraduationCap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ function getNavItems(slug: string): NavItem[] {
     items.push({ label: "Bar Dashboard", href: `/restaurant/${slug}/bar`, icon: Wine, section: "Bar" });
     items.push({ label: "Catalog", href: `/restaurant/${slug}/bar/catalog`, icon: Package });
     items.push({ label: "Recipes", href: `/restaurant/${slug}/bar/recipes`, icon: BookOpen });
+    items.push({ label: "Tequila Profiles", href: `/restaurant/${slug}/bar/tequila-profiles`, icon: GraduationCap });
   }
   return items;
 }
