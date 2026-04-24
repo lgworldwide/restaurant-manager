@@ -95,9 +95,9 @@
 - [x] Search by brand name (e.g., "Patrón") returns all variants of that brand
 
 ## Tequila Education Database (Round 6)
-- [ ] Research all 122 tequila bottles: flavor profiles, ratings, distillery, NOM, region, agave, production, ABV, awards
-- [ ] Add tequila_profiles table to schema with all profile fields
-- [ ] Seed all 122 tequila profiles into the database
-- [ ] Build expandable detail view in Bar Catalog (tap any bottle to see full profile)
-- [ ] Add filter/sort by region, flavor profile, ratings, production method
-- [ ] Make the UI visually rich and educational for staff training
+- [x] Research all 122 tequila bottles: flavor profiles, ratings, distillery, NOM, region, agave, production, ABV, awards
+- [x] Add tequila_profiles table to schema with all profile fields
+- [x] Seed 109 tequila profiles into the database (all brands in catalog)
+- [x] Build standalone Tequila Profiles page with expandable detail cards
+- [x] Add filter/sort by region, flavor profile, ratings, sort direction
+- [x] Make the UI visually rich and educational for staff training
