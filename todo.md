@@ -50,3 +50,7 @@
 - [x] Clear all test/sample data
 - [x] Insert 705 real Sysco price entries for week of Apr 20, 2026
 - [x] Fix price comparison matrix string key lookup bug
+
+## Fixes (Round 2)
+- [x] Price Comparison: fix item numbering to be sequential (1, 2, 3...) instead of sortOrder-based
+- [x] Delivery Schedule: redesign calendar for clarity, add order-placed indicators, verify schedule timing per restaurant

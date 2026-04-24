@@ -92,7 +92,7 @@ export default function PriceComparisonPage() {
                   const savings = best && maxPrice ? maxPrice - best.price : 0;
                   return (
                     <tr key={item.id} className="border-b border-border last:border-0 hover:bg-muted/20">
-                      <td className="px-4 py-2 text-xs text-muted-foreground">{item.sortOrder < 999 ? item.sortOrder + 1 : idx + 1}</td>
+                      <td className="px-4 py-2 text-xs text-muted-foreground">{idx + 1}</td>
                       <td className="px-4 py-2 font-medium">{item.name}</td>
                       {(data?.vendors ?? []).map((v) => {
                         const priceData = vendorPrices[String(v.id)];
