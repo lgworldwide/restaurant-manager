@@ -81,3 +81,9 @@
 - [x] Rework Bar Catalog to card-based layout on mobile (stacked info per item, no column overlap)
 - [x] Keep table layout on desktop (md+ breakpoint)
 - [x] Ensure variant names, pour prices, count/par never overlap on any screen size
+
+## Bar Catalog Search UX (Round 4)
+- [x] When searching, switch to flat results list (not grouped by brand)
+- [x] Show brand name prominently on every search result item (e.g., "Patrón — Blanco")
+- [x] Brand name visible in both mobile card and desktop table row in search mode
+- [x] Search by brand name (e.g., "Patrón") returns all variants of that brand

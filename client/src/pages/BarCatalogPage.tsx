@@ -30,6 +30,7 @@ import {
   Edit2,
   BarChart3,
   ArrowUpDown,
+  X as XIcon,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -101,15 +102,9 @@ function StatusBadge({ status }: { status: "out" | "low" | "ok" }) {
 
 // ─── Inventory Edit Dialog ────────────────────────────────────────────────────
 function InventoryEditDialog({
-  item,
-  open,
-  onClose,
-  onSaved,
+  item, open, onClose, onSaved,
 }: {
-  item: BarItem;
-  open: boolean;
-  onClose: () => void;
-  onSaved: () => void;
+  item: BarItem; open: boolean; onClose: () => void; onSaved: () => void;
 }) {
   const [count, setCount] = useState(item.bottleCount ?? "0");
   const [par, setPar] = useState(item.parLevel ?? "2");
@@ -117,11 +112,7 @@ function InventoryEditDialog({
   const [notes, setNotes] = useState(item.inventoryNotes ?? "");
 
   const updateMutation = trpc.bar.updateInventory.useMutation({
-    onSuccess: () => {
-      toast.success(`Updated ${item.brand} ${item.name}`);
-      onSaved();
-      onClose();
-    },
+    onSuccess: () => { toast.success(`Updated ${item.brand} ${item.name}`); onSaved(); onClose(); },
     onError: (err: { message: string }) => toast.error(err.message),
   });
 
@@ -138,27 +129,23 @@ function InventoryEditDialog({
           <div>
             <label className="text-sm font-medium text-foreground">Bottle Count</label>
             <p className="text-xs text-muted-foreground mb-1">Current bottles in stock (0.5 = half bottle)</p>
-            <Input type="number" min="0" step="0.5" value={count}
-              onChange={(e) => setCount(e.target.value)} className="mt-1" />
+            <Input type="number" min="0" step="0.5" value={count} onChange={(e) => setCount(e.target.value)} className="mt-1" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-sm font-medium text-foreground">Par Level</label>
               <p className="text-xs text-muted-foreground mb-1">Target stock</p>
-              <Input type="number" min="0" step="0.5" value={par}
-                onChange={(e) => setPar(e.target.value)} />
+              <Input type="number" min="0" step="0.5" value={par} onChange={(e) => setPar(e.target.value)} />
             </div>
             <div>
               <label className="text-sm font-medium text-foreground">Reorder At</label>
               <p className="text-xs text-muted-foreground mb-1">Trigger reorder</p>
-              <Input type="number" min="0" step="0.5" value={reorder}
-                onChange={(e) => setReorder(e.target.value)} />
+              <Input type="number" min="0" step="0.5" value={reorder} onChange={(e) => setReorder(e.target.value)} />
             </div>
           </div>
           <div>
             <label className="text-sm font-medium text-foreground">Notes</label>
-            <Input value={notes} onChange={(e) => setNotes(e.target.value)}
-              placeholder="Optional notes..." className="mt-1" />
+            <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional notes..." className="mt-1" />
           </div>
           <div className="flex gap-2 pt-1">
             <Button onClick={() => {
@@ -175,9 +162,9 @@ function InventoryEditDialog({
   );
 }
 
-// ─── Mobile Card Item ─────────────────────────────────────────────────────────
-// Used on screens < md. Each item is a self-contained card with stacked info.
-function ItemCard({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
+// ─── Search Result Item (Mobile Card) ────────────────────────────────────────
+// Used in search results on mobile. Brand name is the headline.
+function SearchResultCard({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
   const status = getInventoryStatus(item);
   const count = parseFloat(item.bottleCount ?? "0");
   const par = parseFloat(item.parLevel ?? "2");
@@ -185,7 +172,7 @@ function ItemCard({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => voi
 
   return (
     <div className="flex items-start gap-3 px-4 py-3 hover:bg-muted/20 transition-colors">
-      {/* Left: type badge stacked above status */}
+      {/* Left: type badge + status badge */}
       <div className="flex flex-col items-start gap-1.5 pt-0.5 shrink-0 w-24">
         <span className={`inline-block text-xs font-medium border rounded-full px-2 py-0.5 leading-tight ${
           CATEGORY_COLORS[item.category ?? "Other"] ?? "bg-gray-100 text-gray-700 border-gray-200"
@@ -195,33 +182,27 @@ function ItemCard({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => voi
         <StatusBadge status={status} />
       </div>
 
-      {/* Center: name + notes (takes all remaining space) */}
+      {/* Center: brand (headline) + variant name + notes + stock */}
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-foreground leading-snug">{item.name}</p>
+        <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide leading-tight">{item.brand}</p>
+        <p className="text-sm font-medium text-foreground leading-snug mt-0.5">{item.name}</p>
         {item.notes && (
           <p className="text-xs text-muted-foreground italic mt-0.5">{item.notes}</p>
         )}
-        {/* Count / Par on mobile */}
         <p className="text-xs text-muted-foreground mt-1">
           Stock: <span className="font-medium text-foreground">{fmtNum(count)}</span>
           <span className="text-muted-foreground"> / par {fmtNum(par)}</span>
         </p>
       </div>
 
-      {/* Right: price + edit button */}
+      {/* Right: price + edit */}
       <div className="flex flex-col items-end gap-2 shrink-0">
         {item.salePrice ? (
-          <span className="text-sm font-bold text-foreground">
-            ${parseFloat(item.salePrice).toFixed(2)}
-          </span>
+          <span className="text-sm font-bold text-foreground">${parseFloat(item.salePrice).toFixed(2)}</span>
         ) : (
           <span className="text-xs text-muted-foreground italic">TBD</span>
         )}
-        <button
-          onClick={() => onEdit(item)}
-          className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-          title="Update inventory"
-        >
+        <button onClick={() => onEdit(item)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Update inventory">
           <Edit2 className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -229,9 +210,9 @@ function ItemCard({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => voi
   );
 }
 
-// ─── Desktop Table Row ────────────────────────────────────────────────────────
-// Used on screens >= md. Columns: type | variant | pour price | count/par | status | edit
-function ItemRow({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
+// ─── Search Result Item (Desktop Row) ────────────────────────────────────────
+// Used in search results on desktop. Brand + variant in same cell.
+function SearchResultRow({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
   const status = getInventoryStatus(item);
   const count = parseFloat(item.bottleCount ?? "0");
   const par = parseFloat(item.parLevel ?? "2");
@@ -248,20 +229,22 @@ function ItemRow({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void
         </span>
       </div>
 
-      {/* Variant name + notes */}
+      {/* Brand — Variant (brand is the key differentiator in search results) */}
       <div className="min-w-0">
-        <span className="text-sm text-foreground">{item.name}</span>
+        <div className="flex items-baseline gap-1.5 flex-wrap">
+          <span className="text-xs font-semibold text-amber-700 uppercase tracking-wide shrink-0">{item.brand}</span>
+          <span className="text-muted-foreground text-xs shrink-0">—</span>
+          <span className="text-sm text-foreground">{item.name}</span>
+        </div>
         {item.notes && (
-          <span className="text-xs text-muted-foreground ml-2 italic">{item.notes}</span>
+          <span className="text-xs text-muted-foreground italic">{item.notes}</span>
         )}
       </div>
 
       {/* Pour price */}
       <div className="text-right">
         {item.salePrice ? (
-          <span className="text-sm font-semibold text-foreground">
-            ${parseFloat(item.salePrice).toFixed(2)}
-          </span>
+          <span className="text-sm font-semibold text-foreground">${parseFloat(item.salePrice).toFixed(2)}</span>
         ) : (
           <span className="text-xs text-muted-foreground italic">TBD</span>
         )}
@@ -274,63 +257,126 @@ function ItemRow({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void
       </div>
 
       {/* Status */}
-      <div>
-        <StatusBadge status={status} />
-      </div>
+      <div><StatusBadge status={status} /></div>
 
       {/* Edit */}
-      <button onClick={() => onEdit(item)}
-        className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-        title="Update inventory">
+      <button onClick={() => onEdit(item)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Update inventory">
         <Edit2 className="w-3.5 h-3.5" />
       </button>
     </div>
   );
 }
 
-// ─── Combined Item (renders mobile card OR desktop row) ───────────────────────
-function Item({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
+// ─── Combined Search Result (renders both mobile card and desktop row) ────────
+function SearchResultItem({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
   return (
     <>
-      {/* Mobile card (hidden on md+) */}
-      <div className="md:hidden">
-        <ItemCard item={item} onEdit={onEdit} />
-      </div>
-      {/* Desktop row (hidden below md) */}
-      <ItemRow item={item} onEdit={onEdit} />
+      <div className="md:hidden"><SearchResultCard item={item} onEdit={onEdit} /></div>
+      <SearchResultRow item={item} onEdit={onEdit} />
     </>
   );
 }
 
-// ─── Brand Group ──────────────────────────────────────────────────────────────
+// ─── Grouped Browse Item (Mobile Card) ───────────────────────────────────────
+// Used in grouped browse mode (no search active). Brand is implied by the group header.
+function BrowseItemCard({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
+  const status = getInventoryStatus(item);
+  const count = parseFloat(item.bottleCount ?? "0");
+  const par = parseFloat(item.parLevel ?? "2");
+  const fmtNum = (n: number) => n % 1 === 0 ? n.toFixed(0) : n.toFixed(1);
+
+  return (
+    <div className="flex items-start gap-3 px-4 py-3 hover:bg-muted/20 transition-colors">
+      <div className="flex flex-col items-start gap-1.5 pt-0.5 shrink-0 w-24">
+        <span className={`inline-block text-xs font-medium border rounded-full px-2 py-0.5 leading-tight ${
+          CATEGORY_COLORS[item.category ?? "Other"] ?? "bg-gray-100 text-gray-700 border-gray-200"
+        }`}>
+          {item.category ?? "Other"}
+        </span>
+        <StatusBadge status={status} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium text-foreground leading-snug">{item.name}</p>
+        {item.notes && <p className="text-xs text-muted-foreground italic mt-0.5">{item.notes}</p>}
+        <p className="text-xs text-muted-foreground mt-1">
+          Stock: <span className="font-medium text-foreground">{fmtNum(count)}</span>
+          <span className="text-muted-foreground"> / par {fmtNum(par)}</span>
+        </p>
+      </div>
+      <div className="flex flex-col items-end gap-2 shrink-0">
+        {item.salePrice ? (
+          <span className="text-sm font-bold text-foreground">${parseFloat(item.salePrice).toFixed(2)}</span>
+        ) : (
+          <span className="text-xs text-muted-foreground italic">TBD</span>
+        )}
+        <button onClick={() => onEdit(item)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Update inventory">
+          <Edit2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Grouped Browse Item (Desktop Row) ───────────────────────────────────────
+function BrowseItemRow({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
+  const status = getInventoryStatus(item);
+  const count = parseFloat(item.bottleCount ?? "0");
+  const par = parseFloat(item.parLevel ?? "2");
+  const fmtNum = (n: number) => n % 1 === 0 ? n.toFixed(0) : n.toFixed(1);
+
+  return (
+    <div className="hidden md:grid md:grid-cols-[130px_1fr_100px_100px_90px_36px] items-center gap-3 px-4 py-2.5 hover:bg-muted/20 transition-colors">
+      <div>
+        <span className={`inline-block text-xs font-medium border rounded-full px-2 py-0.5 ${
+          CATEGORY_COLORS[item.category ?? "Other"] ?? "bg-gray-100 text-gray-700 border-gray-200"
+        }`}>
+          {item.category ?? "Other"}
+        </span>
+      </div>
+      <div className="min-w-0">
+        <span className="text-sm text-foreground">{item.name}</span>
+        {item.notes && <span className="text-xs text-muted-foreground ml-2 italic">{item.notes}</span>}
+      </div>
+      <div className="text-right">
+        {item.salePrice ? (
+          <span className="text-sm font-semibold text-foreground">${parseFloat(item.salePrice).toFixed(2)}</span>
+        ) : (
+          <span className="text-xs text-muted-foreground italic">TBD</span>
+        )}
+      </div>
+      <div className="text-center">
+        <span className="text-sm font-medium text-foreground">{fmtNum(count)}</span>
+        <span className="text-xs text-muted-foreground"> / {fmtNum(par)}</span>
+      </div>
+      <div><StatusBadge status={status} /></div>
+      <button onClick={() => onEdit(item)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Update inventory">
+        <Edit2 className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+}
+
+function BrowseItem({ item, onEdit }: { item: BarItem; onEdit: (i: BarItem) => void }) {
+  return (
+    <>
+      <div className="md:hidden"><BrowseItemCard item={item} onEdit={onEdit} /></div>
+      <BrowseItemRow item={item} onEdit={onEdit} />
+    </>
+  );
+}
+
+// ─── Brand Group (browse mode only) ──────────────────────────────────────────
 function BrandGroup({ brand, items, onEdit, sortField }: {
-  brand: string;
-  items: BarItem[];
-  onEdit: (i: BarItem) => void;
-  sortField: SortField;
+  brand: string; items: BarItem[]; onEdit: (i: BarItem) => void; sortField: SortField;
 }) {
   const [expanded, setExpanded] = useState(true);
 
   const sortedItems = useMemo(() => {
     const arr = [...items];
-    if (sortField === "price-asc") {
-      arr.sort((a, b) => {
-        const pa = a.salePrice ? parseFloat(a.salePrice) : Infinity;
-        const pb = b.salePrice ? parseFloat(b.salePrice) : Infinity;
-        return pa - pb;
-      });
-    } else if (sortField === "price-desc") {
-      arr.sort((a, b) => {
-        const pa = a.salePrice ? parseFloat(a.salePrice) : -Infinity;
-        const pb = b.salePrice ? parseFloat(b.salePrice) : -Infinity;
-        return pb - pa;
-      });
-    } else if (sortField === "status") {
-      const rank = { out: 0, low: 1, ok: 2 };
-      arr.sort((a, b) => rank[getInventoryStatus(a)] - rank[getInventoryStatus(b)]);
-    } else {
-      arr.sort((a, b) => (CATEGORY_ORDER[a.category ?? "Other"] ?? 9) - (CATEGORY_ORDER[b.category ?? "Other"] ?? 9));
-    }
+    if (sortField === "price-asc") arr.sort((a, b) => (a.salePrice ? parseFloat(a.salePrice) : Infinity) - (b.salePrice ? parseFloat(b.salePrice) : Infinity));
+    else if (sortField === "price-desc") arr.sort((a, b) => (b.salePrice ? parseFloat(b.salePrice) : -Infinity) - (a.salePrice ? parseFloat(a.salePrice) : -Infinity));
+    else if (sortField === "status") { const rank = { out: 0, low: 1, ok: 2 }; arr.sort((a, b) => rank[getInventoryStatus(a)] - rank[getInventoryStatus(b)]); }
+    else arr.sort((a, b) => (CATEGORY_ORDER[a.category ?? "Other"] ?? 9) - (CATEGORY_ORDER[b.category ?? "Other"] ?? 9));
     return arr;
   }, [items, sortField]);
 
@@ -339,15 +385,12 @@ function BrandGroup({ brand, items, onEdit, sortField }: {
 
   return (
     <div className="border border-border rounded-lg overflow-hidden bg-card">
-      {/* Brand header */}
       <button
         className="w-full flex items-center justify-between px-4 py-3 bg-muted/40 hover:bg-muted/60 transition-colors text-left"
         onClick={() => setExpanded(!expanded)}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          {expanded
-            ? <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
-            : <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />}
+          {expanded ? <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />}
           <span className="font-semibold text-foreground truncate">{brand}</span>
           <span className="text-xs text-muted-foreground shrink-0">{items.length}v</span>
         </div>
@@ -356,25 +399,15 @@ function BrandGroup({ brand, items, onEdit, sortField }: {
           {lowCount > 0 && <span className="text-xs text-amber-600 font-medium">{lowCount} low</span>}
         </div>
       </button>
-
-      {/* Desktop column headers — only visible inside expanded group on md+ */}
       {expanded && (
-        <div className="hidden md:grid md:grid-cols-[130px_1fr_100px_100px_90px_36px] gap-3 px-4 py-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide border-b border-border bg-muted/10">
-          <div>Type</div>
-          <div>Variant</div>
-          <div className="text-right">Pour Price</div>
-          <div className="text-center">Count / Par</div>
-          <div>Status</div>
-          <div></div>
-        </div>
-      )}
-
-      {expanded && (
-        <div className="divide-y divide-border">
-          {sortedItems.map((item) => (
-            <Item key={item.id} item={item} onEdit={onEdit} />
-          ))}
-        </div>
+        <>
+          <div className="hidden md:grid md:grid-cols-[130px_1fr_100px_100px_90px_36px] gap-3 px-4 py-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide border-b border-border bg-muted/10">
+            <div>Type</div><div>Variant</div><div className="text-right">Pour Price</div><div className="text-center">Count / Par</div><div>Status</div><div></div>
+          </div>
+          <div className="divide-y divide-border">
+            {sortedItems.map((item) => <BrowseItem key={item.id} item={item} onEdit={onEdit} />)}
+          </div>
+        </>
       )}
     </div>
   );
@@ -391,6 +424,8 @@ export default function BarCatalogPage() {
   const [editItem, setEditItem] = useState<BarItem | null>(null);
   const [viewMode, setViewMode] = useState<"brand" | "category">("brand");
 
+  const isSearching = search.trim().length > 0;
+
   const { data: items = [], refetch } = trpc.bar.list.useQuery(
     { restaurantSlug },
     { enabled: !!restaurantSlug }
@@ -401,32 +436,27 @@ export default function BarCatalogPage() {
     { enabled: !!restaurantSlug }
   );
 
+  // Filtered + sorted items (used for search results and category view)
   const filtered = useMemo(() => {
     let result = items as BarItem[];
     if (filterCategory !== "all") result = result.filter((i) => i.category === filterCategory);
     if (search.trim()) {
       const s = search.toLowerCase();
-      result = result.filter((i) => i.brand.toLowerCase().includes(s) || i.name.toLowerCase().includes(s));
+      result = result.filter((i) =>
+        i.brand.toLowerCase().includes(s) ||
+        i.name.toLowerCase().includes(s) ||
+        (i.category ?? "").toLowerCase().includes(s) ||
+        (i.notes ?? "").toLowerCase().includes(s)
+      );
     }
-    if (sortField === "price-asc") {
-      result = [...result].sort((a, b) => {
-        const pa = a.salePrice ? parseFloat(a.salePrice) : Infinity;
-        const pb = b.salePrice ? parseFloat(b.salePrice) : Infinity;
-        return pa - pb;
-      });
-    } else if (sortField === "price-desc") {
-      result = [...result].sort((a, b) => {
-        const pa = a.salePrice ? parseFloat(a.salePrice) : -Infinity;
-        const pb = b.salePrice ? parseFloat(b.salePrice) : -Infinity;
-        return pb - pa;
-      });
-    } else if (sortField === "status") {
-      const rank = { out: 0, low: 1, ok: 2 };
-      result = [...result].sort((a, b) => rank[getInventoryStatus(a)] - rank[getInventoryStatus(b)]);
-    }
+    if (sortField === "price-asc") result = [...result].sort((a, b) => (a.salePrice ? parseFloat(a.salePrice) : Infinity) - (b.salePrice ? parseFloat(b.salePrice) : Infinity));
+    else if (sortField === "price-desc") result = [...result].sort((a, b) => (b.salePrice ? parseFloat(b.salePrice) : -Infinity) - (a.salePrice ? parseFloat(a.salePrice) : -Infinity));
+    else if (sortField === "status") { const rank = { out: 0, low: 1, ok: 2 }; result = [...result].sort((a, b) => rank[getInventoryStatus(a)] - rank[getInventoryStatus(b)]); }
+    else result = [...result].sort((a, b) => a.brand.localeCompare(b.brand) || a.name.localeCompare(b.name));
     return result;
   }, [items, filterCategory, search, sortField]);
 
+  // Brand groups (used in browse mode when not searching)
   const brandGroups = useMemo(() => {
     const groups: Record<string, BarItem[]> = {};
     for (const item of filtered) {
@@ -469,9 +499,7 @@ export default function BarCatalogPage() {
             <p className="text-muted-foreground text-sm">Not available for this restaurant yet.</p>
           </div>
         </div>
-        <p className="text-sm text-muted-foreground">
-          The bar/alcohol section is currently set up for Tipsy Taco only.
-        </p>
+        <p className="text-sm text-muted-foreground">The bar/alcohol section is currently set up for Tipsy Taco only.</p>
       </div>
     );
   }
@@ -487,14 +515,13 @@ export default function BarCatalogPage() {
             <p className="text-muted-foreground text-sm">Tipsy Taco — Tequila &amp; Spirits</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <Button variant={viewMode === "brand" ? "default" : "outline"} size="sm" onClick={() => setViewMode("brand")}>
-            By Brand
-          </Button>
-          <Button variant={viewMode === "category" ? "default" : "outline"} size="sm" onClick={() => setViewMode("category")}>
-            By Type
-          </Button>
-        </div>
+        {/* View mode toggle — only shown when not searching */}
+        {!isSearching && (
+          <div className="flex items-center gap-2 shrink-0">
+            <Button variant={viewMode === "brand" ? "default" : "outline"} size="sm" onClick={() => setViewMode("brand")}>By Brand</Button>
+            <Button variant={viewMode === "category" ? "default" : "outline"} size="sm" onClick={() => setViewMode("category")}>By Type</Button>
+          </div>
+        )}
       </div>
 
       {/* Stats */}
@@ -528,16 +555,25 @@ export default function BarCatalogPage() {
         </div>
       )}
 
-      {/* Filters + Sort — stack on mobile, row on desktop */}
+      {/* Filters + Sort */}
       <div className="flex flex-col sm:flex-row gap-2 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
-            placeholder="Search brand or variant..."
+            placeholder="Search brand, variant, or type…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
+            className="pl-9 pr-9"
           />
+          {isSearching && (
+            <button
+              onClick={() => setSearch("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+              title="Clear search"
+            >
+              <XIcon className="w-4 h-4" />
+            </button>
+          )}
         </div>
         <div className="flex gap-2">
           <Select value={filterCategory} onValueChange={setFilterCategory}>
@@ -564,8 +600,56 @@ export default function BarCatalogPage() {
         </div>
       </div>
 
-      {/* Brand view */}
-      {viewMode === "brand" && (
+      {/* ── SEARCH RESULTS MODE ── */}
+      {isSearching && (
+        <div className="border border-border rounded-lg overflow-hidden bg-card">
+          {/* Search results header */}
+          <div className="flex items-center justify-between px-4 py-2.5 bg-muted/40 border-b border-border">
+            <div className="flex items-center gap-2">
+              <Search className="w-3.5 h-3.5 text-muted-foreground" />
+              <span className="text-sm font-medium text-foreground">
+                {filtered.length === 0
+                  ? "No results"
+                  : `${filtered.length} result${filtered.length !== 1 ? "s" : ""} for "${search}"`}
+              </span>
+            </div>
+            <button
+              onClick={() => setSearch("")}
+              className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+            >
+              <XIcon className="w-3 h-3" /> Clear
+            </button>
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <Wine className="w-10 h-10 mx-auto mb-3 opacity-30" />
+              <p className="text-sm">No spirits match "<strong>{search}</strong>".</p>
+              <p className="text-xs mt-1">Try searching by brand (e.g., "Patrón"), type (e.g., "Blanco"), or variant name.</p>
+            </div>
+          ) : (
+            <>
+              {/* Desktop column headers for search results */}
+              <div className="hidden md:grid md:grid-cols-[130px_1fr_100px_100px_90px_36px] gap-3 px-4 py-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide border-b border-border bg-muted/10">
+                <div>Type</div>
+                <div>Brand — Variant</div>
+                <div className="text-right">Pour Price</div>
+                <div className="text-center">Count / Par</div>
+                <div>Status</div>
+                <div></div>
+              </div>
+              <div className="divide-y divide-border">
+                {filtered.map((item) => (
+                  <SearchResultItem key={item.id} item={item} onEdit={setEditItem} />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ── BROWSE MODE (no search active) ── */}
+      {!isSearching && viewMode === "brand" && (
         <div className="space-y-2">
           {brandGroups.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
@@ -580,8 +664,7 @@ export default function BarCatalogPage() {
         </div>
       )}
 
-      {/* Category view */}
-      {viewMode === "category" && (
+      {!isSearching && viewMode === "category" && (
         <div className="space-y-5">
           {categoryGroups.map(([category, catItems]) => (
             <div key={category}>
@@ -592,18 +675,13 @@ export default function BarCatalogPage() {
                 <span className="text-xs text-muted-foreground">{catItems.length} item{catItems.length !== 1 ? "s" : ""}</span>
               </div>
               <div className="border border-border rounded-lg overflow-hidden bg-card">
-                {/* Desktop column headers */}
                 <div className="hidden md:grid md:grid-cols-[130px_1fr_100px_100px_90px_36px] gap-3 px-4 py-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide border-b border-border bg-muted/10">
-                  <div>Type</div>
-                  <div>Variant</div>
-                  <div className="text-right">Pour Price</div>
-                  <div className="text-center">Count / Par</div>
-                  <div>Status</div>
-                  <div></div>
+                  <div>Type</div><div>Brand — Variant</div><div className="text-right">Pour Price</div><div className="text-center">Count / Par</div><div>Status</div><div></div>
                 </div>
                 <div className="divide-y divide-border">
                   {[...catItems].sort((a, b) => a.brand.localeCompare(b.brand)).map((item) => (
-                    <Item key={item.id} item={item} onEdit={setEditItem} />
+                    // In category view, brand is not obvious from the group header, so use SearchResultItem which shows brand
+                    <SearchResultItem key={item.id} item={item} onEdit={setEditItem} />
                   ))}
                 </div>
               </div>
