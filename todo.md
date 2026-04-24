@@ -54,3 +54,14 @@
 ## Fixes (Round 2)
 - [x] Price Comparison: fix item numbering to be sequential (1, 2, 3...) instead of sortOrder-based
 - [x] Delivery Schedule: redesign calendar for clarity, add order-placed indicators, verify schedule timing per restaurant
+
+## Bar / Alcohol Section (Tipsy Taco)
+- [x] Extract tequila catalog from PDF (brands, variants, types, sale prices)
+- [x] Database schema: bar_items table (brand, name, spirit_type, category, sale_price, notes)
+- [x] Database schema: bar_inventory table (item_id, bottle_count, par_level, status, last_updated)
+- [x] Seed all tequila data with corrected prices (Don Julio Blanco $6.25, Casamigos Repo Cristalino $7.25)
+- [x] tRPC routes: list, update inventory count, set par level
+- [x] Bar section in sidebar navigation (Tipsy Taco only)
+- [x] Bar Catalog page: alphabetical by brand, grouped by type, sale price shown
+- [x] Inventory tracking: bottle count input, par level, reorder status badges
+- [x] Items with no price marked as "Price TBD"

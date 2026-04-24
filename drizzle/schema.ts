@@ -153,3 +153,36 @@ export const vendorDeliverySchedules = mysqlTable("vendor_delivery_schedules", {
 });
 
 export type VendorDeliverySchedule = typeof vendorDeliverySchedules.$inferSelect;
+
+// ─── Bar Items (Alcohol/Beverage Catalog) ─────────────────────────────────────
+export const barItems = mysqlTable("bar_items", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantId: int("restaurantId").notNull(),
+  brand: varchar("brand", { length: 128 }).notNull(),
+  name: varchar("name", { length: 256 }).notNull(),       // variant name e.g. "Blanco", "Reposado Cristalino"
+  spiritType: varchar("spiritType", { length: 64 }).notNull(), // "Tequila", "Mezcal", "Liqueur"
+  category: varchar("category", { length: 64 }),          // "Blanco", "Reposado", "Añejo", "Extra Añejo", "Cristalino", "Liqueur", "Other"
+  salePrice: decimal("salePrice", { precision: 8, scale: 2 }), // pour price (null = price TBD)
+  notes: text("notes"),
+  isActive: boolean("isActive").default(true).notNull(),
+  sortOrder: int("sortOrder").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type BarItem = typeof barItems.$inferSelect;
+export type InsertBarItem = typeof barItems.$inferInsert;
+
+// ─── Bar Inventory ────────────────────────────────────────────────────────────
+export const barInventory = mysqlTable("bar_inventory", {
+  id: int("id").autoincrement().primaryKey(),
+  barItemId: int("barItemId").notNull().unique(),
+  restaurantId: int("restaurantId").notNull(),
+  bottleCount: decimal("bottleCount", { precision: 6, scale: 1 }).default("0").notNull(), // supports halves
+  parLevel: decimal("parLevel", { precision: 6, scale: 1 }).default("2").notNull(),       // minimum bottles to keep
+  reorderPoint: decimal("reorderPoint", { precision: 6, scale: 1 }).default("1").notNull(), // trigger reorder when at/below this
+  lastCountedAt: timestamp("lastCountedAt"),
+  notes: text("notes"),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type BarInventory = typeof barInventory.$inferSelect;
+export type InsertBarInventory = typeof barInventory.$inferInsert;

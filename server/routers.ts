@@ -531,13 +531,132 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { success: true };
       }),
 
-    finalize: protectedProcedure
+     finalize: protectedProcedure
       .input(z.object({ sessionId: z.number() }))
       .mutation(async ({ input }) => {
         await updateOrderSessionStatus(input.sessionId, "finalized");
         return { success: true };
       }),
   }),
-});
 
+  // ─── Bar / Alcohol ─────────────────────────────────────────────────────────
+  bar: router({
+    list: publicProcedure
+      .input(z.object({
+        restaurantSlug: z.string(),
+        spiritType: z.string().optional(),
+        category: z.string().optional(),
+        search: z.string().optional(),
+      }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const restaurant = await getRestaurantBySlug(input.restaurantSlug);
+        if (!restaurant) return [];
+        const { barItems, barInventory } = await import("../drizzle/schema");
+        const { eq, asc } = await import("drizzle-orm");
+        const results = await db
+          .select({
+            id: barItems.id,
+            brand: barItems.brand,
+            name: barItems.name,
+            spiritType: barItems.spiritType,
+            category: barItems.category,
+            salePrice: barItems.salePrice,
+            notes: barItems.notes,
+            isActive: barItems.isActive,
+            sortOrder: barItems.sortOrder,
+            bottleCount: barInventory.bottleCount,
+            parLevel: barInventory.parLevel,
+            reorderPoint: barInventory.reorderPoint,
+            lastCountedAt: barInventory.lastCountedAt,
+            inventoryNotes: barInventory.notes,
+            inventoryId: barInventory.id,
+          })
+          .from(barItems)
+          .leftJoin(barInventory, eq(barInventory.barItemId, barItems.id))
+          .where(eq(barItems.restaurantId, restaurant.id))
+          .orderBy(asc(barItems.sortOrder));
+        let filtered = results.filter((r) => r.isActive);
+        if (input.spiritType) filtered = filtered.filter((r) => r.spiritType === input.spiritType);
+        if (input.category) filtered = filtered.filter((r) => r.category === input.category);
+        if (input.search) {
+          const s = input.search.toLowerCase();
+          filtered = filtered.filter(
+            (r) => r.brand.toLowerCase().includes(s) || r.name.toLowerCase().includes(s)
+          );
+        }
+        return filtered;
+      }),
+
+    updateInventory: publicProcedure
+      .input(z.object({
+        inventoryId: z.number(),
+        bottleCount: z.string(),
+        parLevel: z.string().optional(),
+        reorderPoint: z.string().optional(),
+        notes: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { barInventory } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(barInventory)
+          .set({
+            bottleCount: input.bottleCount,
+            ...(input.parLevel !== undefined ? { parLevel: input.parLevel } : {}),
+            ...(input.reorderPoint !== undefined ? { reorderPoint: input.reorderPoint } : {}),
+            ...(input.notes !== undefined ? { notes: input.notes } : {}),
+            lastCountedAt: new Date(),
+          })
+          .where(eq(barInventory.id, input.inventoryId));
+        return { success: true };
+      }),
+
+    updateSalePrice: publicProcedure
+      .input(z.object({
+        barItemId: z.number(),
+        salePrice: z.string().nullable(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { barItems } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(barItems)
+          .set({ salePrice: input.salePrice })
+          .where(eq(barItems.id, input.barItemId));
+        return { success: true };
+      }),
+
+    getStats: publicProcedure
+      .input(z.object({ restaurantSlug: z.string() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return { total: 0, inStock: 0, lowStock: 0, outOfStock: 0, needsReorder: 0 };
+        const restaurant = await getRestaurantBySlug(input.restaurantSlug);
+        if (!restaurant) return { total: 0, inStock: 0, lowStock: 0, outOfStock: 0, needsReorder: 0 };
+        const { barItems, barInventory } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const items = await db
+          .select({
+            bottleCount: barInventory.bottleCount,
+            reorderPoint: barInventory.reorderPoint,
+          })
+          .from(barItems)
+          .leftJoin(barInventory, eq(barInventory.barItemId, barItems.id))
+          .where(eq(barItems.restaurantId, restaurant.id));
+        let inStock = 0, lowStock = 0, outOfStock = 0, needsReorder = 0;
+        for (const item of items) {
+          const count = parseFloat(item.bottleCount ?? "0");
+          const reorder = parseFloat(item.reorderPoint ?? "1");
+          if (count === 0) outOfStock++;
+          else if (count <= reorder) { lowStock++; needsReorder++; }
+          else inStock++;
+        }
+        return { total: items.length, inStock, lowStock, outOfStock, needsReorder };
+      }),
+  }),
+});
 export type AppRouter = typeof appRouter;

@@ -16,7 +16,7 @@ import PriceHistoryPage from "./pages/PriceHistoryPage";
 import DeliverySchedulePage from "./pages/DeliverySchedulePage";
 import VendorSettingsPage from "./pages/VendorSettingsPage";
 import OrdersListPage from "./pages/OrdersListPage";
-
+import BarCatalogPage from "./pages/BarCatalogPage";
 function Router() {
   return (
     <AppLayout>
@@ -33,6 +33,7 @@ function Router() {
         <Route path="/restaurant/:slug/comparison" component={PriceComparisonPage} />
         <Route path="/restaurant/:slug/history" component={PriceHistoryPage} />
         <Route path="/restaurant/:slug/schedule" component={DeliverySchedulePage} />
+        <Route path="/restaurant/:restaurant/bar" component={BarCatalogPage} />
         <Route path="/settings/vendors" component={VendorSettingsPage} />
         <Route path="/404" component={NotFound} />
         <Route component={NotFound} />

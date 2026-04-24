@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, Package, DollarSign, BarChart3, ShoppingCart,
   Zap, CheckSquare, History, Calendar, Settings, ChevronRight,
-  UtensilsCrossed, Menu, X, TrendingUp, ListOrdered,
+  UtensilsCrossed, Menu, X, TrendingUp, ListOrdered, Wine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -16,10 +16,11 @@ interface NavItem {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   badge?: string;
+  section?: string;
 }
 
 function getNavItems(slug: string): NavItem[] {
-  return [
+  const items: NavItem[] = [
     { label: "Dashboard", href: `/restaurant/${slug}`, icon: LayoutDashboard },
     { label: "Item List", href: `/restaurant/${slug}/items`, icon: Package },
     { label: "Orders", href: `/restaurant/${slug}/orders`, icon: ListOrdered },
@@ -28,6 +29,10 @@ function getNavItems(slug: string): NavItem[] {
     { label: "Price History", href: `/restaurant/${slug}/history`, icon: TrendingUp },
     { label: "Delivery Schedule", href: `/restaurant/${slug}/schedule`, icon: Calendar },
   ];
+  if (slug === "tipsy-taco") {
+    items.push({ label: "Bar Catalog", href: `/restaurant/${slug}/bar`, icon: Wine, section: "Bar" });
+  }
+  return items;
 }
 
 const globalNavItems: NavItem[] = [
@@ -102,23 +107,29 @@ export default function AppLayout({ children }: Props) {
       <ScrollArea className="flex-1 px-3 py-3">
         <div className="space-y-0.5">
           {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setSidebarOpen(false)}
-            >
-              <div
-                className={cn(
-                  "flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors cursor-pointer",
-                  isActive(item.href)
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-                    : "text-sidebar-foreground/60 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-                )}
+            <div key={item.href}>
+              {item.section && (
+                <div className="text-xs font-semibold text-sidebar-foreground/40 uppercase tracking-wider px-1 pt-3 pb-1">
+                  {item.section}
+                </div>
+              )}
+              <Link
+                href={item.href}
+                onClick={() => setSidebarOpen(false)}
               >
-                <item.icon className="w-4 h-4 flex-shrink-0" />
-                {item.label}
-              </div>
-            </Link>
+                <div
+                  className={cn(
+                    "flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors cursor-pointer",
+                    isActive(item.href)
+                      ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                      : "text-sidebar-foreground/60 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                  )}
+                >
+                  <item.icon className="w-4 h-4 flex-shrink-0" />
+                  {item.label}
+                </div>
+              </Link>
+            </div>
           ))}
         </div>
 

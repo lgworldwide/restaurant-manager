@@ -15,6 +15,13 @@
       "when": 1776978700925,
       "tag": "0001_complete_thing",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1776998962413,
+      "tag": "0002_lonely_raza",
+      "breakpoints": true
     }
   ]
 }
