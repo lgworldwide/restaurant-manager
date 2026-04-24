@@ -425,6 +425,9 @@ export default function BarCatalogPage() {
   const [viewMode, setViewMode] = useState<"brand" | "category">("brand");
 
   const isSearching = search.trim().length > 0;
+  // When sorting by price or status, a flat list makes more sense than brand groups
+  // (brand groups would override the sort order, showing items alphabetically by brand)
+  const isFlatMode = isSearching || sortField === "price-asc" || sortField === "price-desc" || sortField === "status";
 
   const { data: items = [], refetch } = trpc.bar.list.useQuery(
     { restaurantSlug },
@@ -515,8 +518,8 @@ export default function BarCatalogPage() {
             <p className="text-muted-foreground text-sm">Tipsy Taco — Tequila &amp; Spirits</p>
           </div>
         </div>
-        {/* View mode toggle — only shown when not searching */}
-        {!isSearching && (
+        {/* View mode toggle — only shown in brand-grouped mode */}
+        {!isFlatMode && (
           <div className="flex items-center gap-2 shrink-0">
             <Button variant={viewMode === "brand" ? "default" : "outline"} size="sm" onClick={() => setViewMode("brand")}>By Brand</Button>
             <Button variant={viewMode === "category" ? "default" : "outline"} size="sm" onClick={() => setViewMode("category")}>By Type</Button>
@@ -600,25 +603,31 @@ export default function BarCatalogPage() {
         </div>
       </div>
 
-      {/* ── SEARCH RESULTS MODE ── */}
-      {isSearching && (
+      {/* ── FLAT MODE: active when searching OR when a non-brand sort is selected ── */}
+      {isFlatMode && (
         <div className="border border-border rounded-lg overflow-hidden bg-card">
-          {/* Search results header */}
+          {/* Flat mode header */}
           <div className="flex items-center justify-between px-4 py-2.5 bg-muted/40 border-b border-border">
             <div className="flex items-center gap-2">
-              <Search className="w-3.5 h-3.5 text-muted-foreground" />
+              {isSearching
+                ? <Search className="w-3.5 h-3.5 text-muted-foreground" />
+                : <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground" />}
               <span className="text-sm font-medium text-foreground">
                 {filtered.length === 0
                   ? "No results"
-                  : `${filtered.length} result${filtered.length !== 1 ? "s" : ""} for "${search}"`}
+                  : isSearching
+                    ? `${filtered.length} result${filtered.length !== 1 ? "s" : ""} for "${search}"`
+                    : `${filtered.length} item${filtered.length !== 1 ? "s" : ""}`}
               </span>
             </div>
-            <button
-              onClick={() => setSearch("")}
-              className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
-            >
-              <XIcon className="w-3 h-3" /> Clear
-            </button>
+            {isSearching && (
+              <button
+                onClick={() => setSearch("")}
+                className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+              >
+                <XIcon className="w-3 h-3" /> Clear
+              </button>
+            )}
           </div>
 
           {filtered.length === 0 ? (
@@ -629,7 +638,7 @@ export default function BarCatalogPage() {
             </div>
           ) : (
             <>
-              {/* Desktop column headers for search results */}
+              {/* Desktop column headers for flat list */}
               <div className="hidden md:grid md:grid-cols-[130px_1fr_100px_100px_90px_36px] gap-3 px-4 py-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide border-b border-border bg-muted/10">
                 <div>Type</div>
                 <div>Brand — Variant</div>
@@ -648,8 +657,8 @@ export default function BarCatalogPage() {
         </div>
       )}
 
-      {/* ── BROWSE MODE (no search active) ── */}
-      {!isSearching && viewMode === "brand" && (
+      {/* ── BROWSE MODE (brand A-Z only, no search, no price sort) ── */}
+      {!isFlatMode && viewMode === "brand" && (
         <div className="space-y-2">
           {brandGroups.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
@@ -664,7 +673,7 @@ export default function BarCatalogPage() {
         </div>
       )}
 
-      {!isSearching && viewMode === "category" && (
+      {!isFlatMode && viewMode === "category" && (
         <div className="space-y-5">
           {categoryGroups.map(([category, catItems]) => (
             <div key={category}>

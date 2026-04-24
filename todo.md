@@ -82,6 +82,12 @@
 - [x] Keep table layout on desktop (md+ breakpoint)
 - [x] Ensure variant names, pour prices, count/par never overlap on any screen size
 
+## Bar Catalog Price Sort Fix (Round 5)
+- [x] When price-asc, price-desc, or status sort is active, render flat list (not brand groups)
+- [x] Flat price-sorted list shows brand name on every item (same as search result items)
+- [x] TBD-priced items go to the end in both price sort directions
+- [x] Brand A-Z sort keeps the grouped-by-brand view
+
 ## Bar Catalog Search UX (Round 4)
 - [x] When searching, switch to flat results list (not grouped by brand)
 - [x] Show brand name prominently on every search result item (e.g., "Patrón — Blanco")
