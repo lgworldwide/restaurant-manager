@@ -461,7 +461,7 @@ export default function DriverPortalPage() {
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800 flex items-start gap-2">
         <Star className="w-4 h-4 shrink-0 mt-0.5 text-blue-500" />
         <div>
-          <span className="font-semibold">Gig-style scheduling:</span> Claim shifts days or weeks in advance. Multiple staff can claim the same event for large orders (weddings, corporate events). Remember — Sangrias is 20+ minutes away, plan accordingly.
+          <span className="font-semibold">Gig-style scheduling:</span> Claim shifts days or weeks in advance. Multiple staff can claim the same event for large orders (weddings, corporate events).
         </div>
       </div>
 
