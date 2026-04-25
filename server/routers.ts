@@ -1699,6 +1699,52 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         }
         return { success: true };
       }),
+
+    // ── Health & Safety ──────────────────────────────────────────────────────
+    getHealthSafety: protectedProcedure
+      .input(z.object({ employeeId: z.number() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return null;
+        const { employeeHealthSafety } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const rows = await db.select().from(employeeHealthSafety).where(eq(employeeHealthSafety.employeeId, input.employeeId));
+        return rows[0] || null;
+      }),
+
+    upsertHealthSafety: protectedProcedure
+      .input(z.object({
+        employeeId: z.number(),
+        allergies: z.array(z.string()).optional(),
+        healthConditions: z.array(z.string()).optional(),
+        doctorName: z.string().optional(),
+        doctorPhone: z.string().optional(),
+        insuranceProvider: z.string().optional(),
+        policyNumber: z.string().optional(),
+        groupNumber: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { employeeHealthSafety } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const existing = await db.select().from(employeeHealthSafety).where(eq(employeeHealthSafety.employeeId, input.employeeId));
+        const payload = {
+          allergies: input.allergies ?? [],
+          healthConditions: input.healthConditions ?? [],
+          doctorName: input.doctorName ?? null,
+          doctorPhone: input.doctorPhone ?? null,
+          insuranceProvider: input.insuranceProvider ?? null,
+          policyNumber: input.policyNumber ?? null,
+          groupNumber: input.groupNumber ?? null,
+        };
+        if (existing.length > 0) {
+          await db.update(employeeHealthSafety).set(payload).where(eq(employeeHealthSafety.employeeId, input.employeeId));
+        } else {
+          await db.insert(employeeHealthSafety).values({ employeeId: input.employeeId, ...payload });
+        }
+        return { success: true };
+      }),
   }),
 });
 export type AppRouter = typeof appRouter;

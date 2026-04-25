@@ -36,6 +36,13 @@
       "when": 1777131898728,
       "tag": "0004_loud_deathstrike",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1777154163908,
+      "tag": "0005_ambiguous_shinobi_shaw",
+      "breakpoints": true
     }
   ]
 }

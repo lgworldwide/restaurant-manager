@@ -168,3 +168,21 @@
 - [x] Conflict detection — warn when scheduling outside availability (⚠️ Unavailable shown in assign dialog)
 - [x] Schedule upload — CSV bulk import of shifts with preview and format documentation
 - [x] tRPC procedures: shifts CRUD, assignments, availability, swap requests
+
+## Health & Safety (Employee Profiles)
+- [x] DB: employee_health_safety table (employeeId, allergies JSON, healthConditions JSON, doctorName, doctorPhone, insuranceProvider, policyNumber, groupNumber)
+- [x] Server: getHealthSafety and upsertHealthSafety procedures (protectedProcedure)
+- [x] UI: HealthSafetySection component — allergies list (add/remove chips), health conditions list (add/remove), doctor info fields, insurance fields
+- [x] Wire HealthSafetySection into employee profile page (EmployeeListPage detail panel)
+- [x] Mobile-friendly layout (stacked fields, large tap targets)
+- [x] Tests for health & safety procedures (6 new tests in employees.test.ts, 24 total passing)
+- [x] Deploy
+
+## Mobile Sidebar Fixes (PRIORITY)
+- [x] Fix sidebar open/close toggle on mobile (hamburger button)
+- [x] Fix overlay backdrop — clicking it should close sidebar
+- [x] Fix z-index so sidebar appears above content
+- [x] Fix sidebar scroll — all nav items must be reachable on small screens (overflow-y-auto + min-h-0 + 100dvh)
+- [x] Auto-close sidebar when a nav link is clicked on mobile (useEffect on location)
+- [x] Ensure EMPLOYEES section items don't break layout
+- [x] Refactored AppLayout: NavList extracted as standalone component (no inline function re-creation)

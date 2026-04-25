@@ -520,3 +520,23 @@ export const shiftSwapRequests = mysqlTable("shift_swap_requests", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 export type ShiftSwapRequest = typeof shiftSwapRequests.$inferSelect;
+
+// ─── Employee Health & Safety ─────────────────────────────────────────────────
+export const employeeHealthSafety = mysqlTable("employee_health_safety", {
+  id: int("id").autoincrement().primaryKey(),
+  employeeId: int("employeeId").notNull().unique(),
+  // Allergies stored as JSON array of strings
+  allergies: json("allergies").$type<string[]>().notNull().default([]),
+  // Health conditions stored as JSON array of strings
+  healthConditions: json("healthConditions").$type<string[]>().notNull().default([]),
+  // Doctor info
+  doctorName: varchar("doctorName", { length: 200 }),
+  doctorPhone: varchar("doctorPhone", { length: 30 }),
+  // Insurance info
+  insuranceProvider: varchar("insuranceProvider", { length: 200 }),
+  policyNumber: varchar("policyNumber", { length: 100 }),
+  groupNumber: varchar("groupNumber", { length: 100 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type EmployeeHealthSafety = typeof employeeHealthSafety.$inferSelect;

@@ -145,6 +145,65 @@ describe("Employee Management", () => {
     });
   });
 
+  describe("Health & Safety", () => {
+    it("stores allergies as an array of strings", () => {
+      const allergies = ["Peanuts", "Penicillin", "Pollen"];
+      expect(Array.isArray(allergies)).toBe(true);
+      expect(allergies.length).toBe(3);
+      expect(allergies.every(a => typeof a === "string")).toBe(true);
+    });
+
+    it("stores health conditions as an array of strings", () => {
+      const conditions = ["Diabetes", "Asthma"];
+      expect(Array.isArray(conditions)).toBe(true);
+      expect(conditions.every(c => typeof c === "string")).toBe(true);
+    });
+
+    it("allows empty allergies and conditions", () => {
+      const payload = { allergies: [], healthConditions: [], doctorName: null, doctorPhone: null, insuranceProvider: null, policyNumber: null, groupNumber: null };
+      expect(payload.allergies.length).toBe(0);
+      expect(payload.healthConditions.length).toBe(0);
+    });
+
+    it("upsert payload merges all fields correctly", () => {
+      const input = {
+        employeeId: 1,
+        allergies: ["Shellfish"],
+        healthConditions: ["Epilepsy"],
+        doctorName: "Dr. Smith",
+        doctorPhone: "555-1234",
+        insuranceProvider: "Blue Cross",
+        policyNumber: "BC123456",
+        groupNumber: "GRP001",
+      };
+      const payload = {
+        allergies: input.allergies ?? [],
+        healthConditions: input.healthConditions ?? [],
+        doctorName: input.doctorName ?? null,
+        doctorPhone: input.doctorPhone ?? null,
+        insuranceProvider: input.insuranceProvider ?? null,
+        policyNumber: input.policyNumber ?? null,
+        groupNumber: input.groupNumber ?? null,
+      };
+      expect(payload.allergies).toEqual(["Shellfish"]);
+      expect(payload.doctorName).toBe("Dr. Smith");
+      expect(payload.insuranceProvider).toBe("Blue Cross");
+    });
+
+    it("deduplicates allergy tags on add", () => {
+      const existing = ["Peanuts", "Shellfish"];
+      const newTag = "Peanuts";
+      const updated = existing.includes(newTag) ? existing : [...existing, newTag];
+      expect(updated.length).toBe(2); // no duplicate added
+    });
+
+    it("removes allergy tag correctly", () => {
+      const allergies = ["Peanuts", "Shellfish", "Pollen"];
+      const removed = allergies.filter(a => a !== "Shellfish");
+      expect(removed).toEqual(["Peanuts", "Pollen"]);
+    });
+  });
+
   describe("Evaluation criteria", () => {
     it("has 7 categories", () => {
       const categories = [

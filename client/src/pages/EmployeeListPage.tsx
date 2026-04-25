@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useParams } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import {
 import {
   UserPlus, Search, Phone, Shield, ShieldAlert, ShieldCheck,
   BookOpen, ChevronRight, AlertTriangle, CheckCircle2, XCircle,
-  Users
+  Users, HeartPulse, Plus, X as XIcon, Stethoscope
 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 
@@ -181,15 +181,48 @@ function EmployeeDetail({ empId, restaurantSlug, onBack }: { empId: number; rest
   const { data: emp, refetch: refetchEmp } = trpc.employees.getById.useQuery({ id: empId });
   const { data: creds = [], refetch: refetchCreds } = trpc.employees.listCredentials.useQuery({ employeeId: empId });
   const { data: evals = [] } = trpc.employees.listEvaluations.useQuery({ employeeId: empId });
+  const { data: hs, refetch: refetchHs } = trpc.employees.getHealthSafety.useQuery({ employeeId: empId });
   const updateMut = trpc.employees.update.useMutation({ onSuccess: () => refetchEmp() });
   const createCredMut = trpc.employees.createCredential.useMutation({ onSuccess: () => { refetchCreds(); setShowAddCred(false); } });
   const deleteCredMut = trpc.employees.deleteCredential.useMutation({ onSuccess: () => refetchCreds() });
   const deleteMut = trpc.employees.delete.useMutation({ onSuccess: () => onBack() });
+  const upsertHsMut = trpc.employees.upsertHealthSafety.useMutation({ onSuccess: () => { refetchHs(); setHsEditing(false); } });
 
   const [editing, setEditing] = useState(false);
   const [showAddCred, setShowAddCred] = useState(false);
   const [credForm, setCredForm] = useState({ type: "bar_license", credentialName: "Bar License", expirationDate: "", issuedDate: "" });
   const [editForm, setEditForm] = useState<any>(null);
+
+  // Health & Safety state
+  const [hsEditing, setHsEditing] = useState(false);
+  const [hsForm, setHsForm] = useState({
+    allergies: [] as string[],
+    healthConditions: [] as string[],
+    doctorName: "",
+    doctorPhone: "",
+    insuranceProvider: "",
+    policyNumber: "",
+    groupNumber: "",
+  });
+  const [allergyInput, setAllergyInput] = useState("");
+  const [conditionInput, setConditionInput] = useState("");
+
+  // Sync hs data into form when editing starts
+  useEffect(() => {
+    if (hsEditing) {
+      setHsForm({
+        allergies: Array.isArray(hs?.allergies) ? (hs.allergies as string[]) : [],
+        healthConditions: Array.isArray(hs?.healthConditions) ? (hs.healthConditions as string[]) : [],
+        doctorName: hs?.doctorName ?? "",
+        doctorPhone: hs?.doctorPhone ?? "",
+        insuranceProvider: hs?.insuranceProvider ?? "",
+        policyNumber: hs?.policyNumber ?? "",
+        groupNumber: hs?.groupNumber ?? "",
+      });
+      setAllergyInput("");
+      setConditionInput("");
+    }
+  }, [hsEditing]);
 
   if (!emp) return <div className="p-6 text-center text-muted-foreground">Loading...</div>;
 
@@ -210,6 +243,26 @@ function EmployeeDetail({ empId, restaurantSlug, onBack }: { empId: number; rest
 
   const latestScore = (evals as any[])[0]?.totalScore ?? null;
 
+  const addAllergyTag = () => {
+    const val = allergyInput.trim();
+    if (val && !hsForm.allergies.includes(val)) {
+      setHsForm(f => ({ ...f, allergies: [...f.allergies, val] }));
+    }
+    setAllergyInput("");
+  };
+
+  const addConditionTag = () => {
+    const val = conditionInput.trim();
+    if (val && !hsForm.healthConditions.includes(val)) {
+      setHsForm(f => ({ ...f, healthConditions: [...f.healthConditions, val] }));
+    }
+    setConditionInput("");
+  };
+
+  const hsAllergies = Array.isArray(hs?.allergies) ? (hs.allergies as string[]) : [];
+  const hsConditions = Array.isArray(hs?.healthConditions) ? (hs.healthConditions as string[]) : [];
+  const hasHsData = hsAllergies.length > 0 || hsConditions.length > 0 || hs?.doctorName || hs?.insuranceProvider;
+
   return (
     <div className="p-4 md:p-6 max-w-3xl mx-auto">
       <button onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground mb-4 flex items-center gap-1">
@@ -226,8 +279,8 @@ function EmployeeDetail({ empId, restaurantSlug, onBack }: { empId: number; rest
             {editing ? (
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
-                  <Input value={editForm.firstName} onChange={e => setEditForm((f: any) => ({ ...f, firstName: e.target.value }))} />
-                  <Input value={editForm.lastName} onChange={e => setEditForm((f: any) => ({ ...f, lastName: e.target.value }))} />
+                  <Input value={editForm.firstName} onChange={e => setEditForm((f: any) => ({ ...f, firstName: e.target.value }))} placeholder="First Name" />
+                  <Input value={editForm.lastName} onChange={e => setEditForm((f: any) => ({ ...f, lastName: e.target.value }))} placeholder="Last Name" />
                 </div>
                 <Select value={editForm.role} onValueChange={v => setEditForm((f: any) => ({ ...f, role: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -334,6 +387,148 @@ function EmployeeDetail({ empId, restaurantSlug, onBack }: { empId: number; rest
               );
             })}
           </div>
+        )}
+      </div>
+
+      {/* ── Health & Safety ─────────────────────────────────────────── */}
+      <div className="bg-card border rounded-lg p-4 mb-4">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="font-semibold flex items-center gap-2">
+            <HeartPulse className="h-4 w-4 text-rose-500" /> Health &amp; Safety
+          </h3>
+          {!hsEditing && (
+            <Button size="sm" variant="outline" onClick={() => setHsEditing(true)}>
+              {hasHsData ? "Edit" : "+ Add Info"}
+            </Button>
+          )}
+        </div>
+
+        {hsEditing ? (
+          <div className="space-y-5">
+            {/* Allergies */}
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Allergies</label>
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {hsForm.allergies.map(a => (
+                  <span key={a} className="inline-flex items-center gap-1 bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 text-xs px-2 py-1 rounded-full">
+                    {a}
+                    <button onClick={() => setHsForm(f => ({ ...f, allergies: f.allergies.filter(x => x !== a) }))} className="hover:opacity-70">
+                      <XIcon className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="e.g. Peanuts, Penicillin, Pollen"
+                  value={allergyInput}
+                  onChange={e => setAllergyInput(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addAllergyTag(); } }}
+                  className="text-sm"
+                />
+                <Button size="sm" variant="outline" onClick={addAllergyTag}><Plus className="h-4 w-4" /></Button>
+              </div>
+            </div>
+
+            {/* Health Conditions */}
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Health Conditions</label>
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {hsForm.healthConditions.map(c => (
+                  <span key={c} className="inline-flex items-center gap-1 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 text-xs px-2 py-1 rounded-full">
+                    {c}
+                    <button onClick={() => setHsForm(f => ({ ...f, healthConditions: f.healthConditions.filter(x => x !== c) }))} className="hover:opacity-70">
+                      <XIcon className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="e.g. Diabetes, Asthma, Epilepsy"
+                  value={conditionInput}
+                  onChange={e => setConditionInput(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addConditionTag(); } }}
+                  className="text-sm"
+                />
+                <Button size="sm" variant="outline" onClick={addConditionTag}><Plus className="h-4 w-4" /></Button>
+              </div>
+            </div>
+
+            {/* Doctor Info */}
+            <div>
+              <label className="text-sm font-medium mb-1.5 block flex items-center gap-1.5">
+                <Stethoscope className="h-3.5 w-3.5" /> Doctor Information
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input placeholder="Doctor's Name" value={hsForm.doctorName} onChange={e => setHsForm(f => ({ ...f, doctorName: e.target.value }))} className="text-sm" />
+                <Input placeholder="Doctor's Phone" value={hsForm.doctorPhone} onChange={e => setHsForm(f => ({ ...f, doctorPhone: e.target.value }))} className="text-sm" type="tel" />
+              </div>
+            </div>
+
+            {/* Insurance Info */}
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Insurance Information</label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Input placeholder="Insurance Provider" value={hsForm.insuranceProvider} onChange={e => setHsForm(f => ({ ...f, insuranceProvider: e.target.value }))} className="text-sm" />
+                <Input placeholder="Policy Number" value={hsForm.policyNumber} onChange={e => setHsForm(f => ({ ...f, policyNumber: e.target.value }))} className="text-sm" />
+                <Input placeholder="Group Number" value={hsForm.groupNumber} onChange={e => setHsForm(f => ({ ...f, groupNumber: e.target.value }))} className="text-sm" />
+              </div>
+            </div>
+
+            <div className="flex gap-2 pt-1">
+              <Button
+                size="sm"
+                className="bg-rose-600 hover:bg-rose-700"
+                disabled={upsertHsMut.isPending}
+                onClick={() => upsertHsMut.mutate({ employeeId: empId, ...hsForm })}
+              >
+                {upsertHsMut.isPending ? "Saving..." : "Save Health & Safety"}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setHsEditing(false)}>Cancel</Button>
+            </div>
+          </div>
+        ) : hasHsData ? (
+          <div className="space-y-4">
+            {hsAllergies.length > 0 && (
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">Allergies</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {hsAllergies.map(a => (
+                    <span key={a} className="bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 text-xs px-2.5 py-1 rounded-full font-medium">{a}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {hsConditions.length > 0 && (
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">Health Conditions</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {hsConditions.map(c => (
+                    <span key={c} className="bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 text-xs px-2.5 py-1 rounded-full font-medium">{c}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {(hs?.doctorName || hs?.doctorPhone) && (
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">Doctor</p>
+                <p className="text-sm">{hs.doctorName}{hs.doctorPhone ? ` · ${hs.doctorPhone}` : ""}</p>
+              </div>
+            )}
+            {(hs?.insuranceProvider || hs?.policyNumber) && (
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">Insurance</p>
+                <p className="text-sm">
+                  {hs.insuranceProvider}
+                  {hs.policyNumber ? ` · Policy: ${hs.policyNumber}` : ""}
+                  {hs.groupNumber ? ` · Group: ${hs.groupNumber}` : ""}
+                </p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">No health &amp; safety info on file. Tap &quot;+ Add Info&quot; to add allergies, health conditions, doctor, and insurance details.</p>
         )}
       </div>
 
