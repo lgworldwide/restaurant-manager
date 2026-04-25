@@ -23,6 +23,7 @@ import TequilaProfilesPage from "./pages/TequilaProfilesPage";
 import CateringInventoryPage from "./pages/CateringInventoryPage";
 import PackingListsPage from "./pages/PackingListsPage";
 import DriverPortalPage from "./pages/DriverPortalPage";
+import OperationsMapPage from "./pages/OperationsMapPage";
 function Router() {
   return (
     <AppLayout>
@@ -46,6 +47,7 @@ function Router() {
         <Route path="/restaurant/:slug/catering/inventory" component={CateringInventoryPage} />
         <Route path="/restaurant/:slug/catering/packing-lists" component={PackingListsPage} />
         <Route path="/restaurant/:slug/catering/driver-portal" component={DriverPortalPage} />
+        <Route path="/restaurant/:slug/catering/operations-map" component={OperationsMapPage} />
         <Route path="/settings/vendors" component={VendorSettingsPage} />
         <Route path="/404" component={NotFound} />
         <Route component={NotFound} />

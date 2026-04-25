@@ -103,3 +103,26 @@
 - [x] Build DriverPortalPage — available deliveries, claim delivery, mark delivered, view packing list
 - [x] Add Catering nav section to AppLayout sidebar under Sangrias
 - [x] Wire all routes in App.tsx
+
+## Catering Enhancements — Round 7
+
+### Packing List AI Creation
+- [ ] Photo upload → AI (OpenAI vision) extracts event details + packing items
+- [ ] PDF invoice upload → parse and auto-populate packing list
+- [ ] Calendar event import / webhook payload support
+- [ ] Server-side tRPC procedures: catering.extractFromImage, catering.extractFromPDF, catering.importFromCalendar
+
+### Driver Portal Enhancements
+- [ ] Drivers can claim events AHEAD OF TIME (not just when packing confirmed)
+- [ ] Multiple staff can claim same event (weddings need multiple people)
+- [ ] Event cards show: order total, guest count, event type, date/time, address
+- [ ] Update catering_events table: add eventType, orderTotal, guestCount fields
+- [ ] Update catering_driver_claims table (or create) to support multi-staff
+
+### Operations Map
+- [ ] Map page showing all event locations with color-coded pins by status
+- [ ] Vehicle assignment per event (company vehicle OR personal car flag)
+- [ ] catering_vehicles table: name, type, capacity, isActive
+- [ ] Driver/vehicle location tracking on map
+- [ ] Owner oversight dashboard — geographic overview of all active events
+- [ ] Add Operations Map to Sangrias Catering sidebar nav

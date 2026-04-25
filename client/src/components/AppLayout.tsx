@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Package, DollarSign, BarChart3, ShoppingCart,
   Zap, CheckSquare, History, Calendar, Settings, ChevronRight,
   UtensilsCrossed, Menu, X, TrendingUp, ListOrdered, Wine, BookOpen, GraduationCap,
-  Truck, ClipboardList,
+  Truck, ClipboardList, Navigation,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,7 @@ function getNavItems(slug: string): NavItem[] {
     items.push({ label: "Inventory", href: `/restaurant/${slug}/catering/inventory`, icon: Package, section: "Catering" });
     items.push({ label: "Packing Lists", href: `/restaurant/${slug}/catering/packing-lists`, icon: ClipboardList });
     items.push({ label: "Driver Portal", href: `/restaurant/${slug}/catering/driver-portal`, icon: Truck });
+    items.push({ label: "Operations Map", href: `/restaurant/${slug}/catering/operations-map`, icon: Navigation });
   }
   return items;
 }

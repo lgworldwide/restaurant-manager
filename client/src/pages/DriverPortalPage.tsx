@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
-  Truck, MapPin, Users, Calendar, Phone, Mail,
-  Package, CheckCircle2, Clock, Check, ClipboardList,
-  ChevronRight, AlertCircle,
+  Truck, MapPin, Users, Calendar, Phone, Mail, Clock, CheckCircle2,
+  Package, ChevronDown, ChevronRight, UserCheck, UserX, DollarSign,
+  Navigation, Star, AlertCircle, Check, Car, Building2,
 } from "lucide-react";
+import { getLoginUrl } from "@/const";
 
 interface CateringEvent {
   id: number;
@@ -21,22 +21,33 @@ interface CateringEvent {
   eventDate: string;
   eventTime: string | null;
   guestCount: number | null;
+  eventType: string | null;
+  orderTotal: string | null;
   deliveryType: string;
   deliveryAddress: string | null;
   deliveryNotes: string | null;
   menuSummary: string | null;
   packingStatus: string;
   kitchenConfirmedAt: Date | null;
-  kitchenConfirmedBy: string | null;
   driverConfirmedAt: Date | null;
-  driverConfirmedBy: string | null;
   deliveredAt: Date | null;
   assignedDriverName: string | null;
+  vehicleNote: string | null;
+  isPersonalCar: number | null;
+}
+
+interface StaffClaim {
+  id: number;
+  eventId: number;
+  userId: string;
+  userName: string;
+  role: string;
+  notes: string | null;
+  claimedAt: string;
 }
 
 interface PackingItem {
   id: number;
-  eventId: number;
   itemName: string;
   quantity: string;
   unit: string;
@@ -45,433 +56,449 @@ interface PackingItem {
   driverChecked: boolean;
 }
 
-function StatusPill({ status }: { status: string }) {
-  const cfg: Record<string, { label: string; cls: string }> = {
-    pending:           { label: "Pending",           cls: "bg-gray-100 text-gray-700 border-gray-200" },
-    kitchen_confirmed: { label: "Ready for Pickup",  cls: "bg-amber-100 text-amber-800 border-amber-200" },
-    driver_confirmed:  { label: "In Transit",        cls: "bg-blue-100 text-blue-800 border-blue-200" },
-    delivered:         { label: "Delivered",          cls: "bg-green-100 text-green-800 border-green-200" },
+const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
+  pending:           { label: "Packing Pending",  color: "text-gray-600",  bg: "bg-gray-100 border-gray-200" },
+  kitchen_confirmed: { label: "Ready for Pickup", color: "text-amber-700", bg: "bg-amber-100 border-amber-200" },
+  driver_confirmed:  { label: "In Transit",       color: "text-blue-700",  bg: "bg-blue-100 border-blue-200" },
+  delivered:         { label: "Delivered",        color: "text-green-700", bg: "bg-green-100 border-green-200" },
+};
+
+const ROLE_OPTIONS = ["driver", "server", "setup crew", "bartender", "coordinator"];
+
+function EventTypeTag({ type }: { type: string | null }) {
+  if (!type || type === "general") return null;
+  const colors: Record<string, string> = {
+    wedding:       "bg-pink-100 text-pink-700 border-pink-200",
+    corporate:     "bg-blue-100 text-blue-700 border-blue-200",
+    birthday:      "bg-purple-100 text-purple-700 border-purple-200",
+    "quinceañera": "bg-rose-100 text-rose-700 border-rose-200",
+    graduation:    "bg-indigo-100 text-indigo-700 border-indigo-200",
+    holiday:       "bg-red-100 text-red-700 border-red-200",
   };
-  const c = cfg[status] ?? cfg.pending;
   return (
-    <span className={`inline-flex items-center text-xs font-medium border rounded-full px-2 py-0.5 ${c.cls}`}>
-      {c.label}
+    <span className={`text-xs font-medium border rounded-full px-2 py-0.5 capitalize ${colors[type] ?? "bg-gray-100 text-gray-600 border-gray-200"}`}>
+      {type}
     </span>
   );
 }
 
-function DeliveryCard({ event, onOpen }: { event: CateringEvent; onOpen: () => void }) {
-  const isReady = event.packingStatus === "kitchen_confirmed";
-  const isInTransit = event.packingStatus === "driver_confirmed";
-  const isDelivered = event.packingStatus === "delivered";
-
-  return (
-    <Card
-      className={`border cursor-pointer transition-all hover:shadow-md ${
-        isReady ? "border-amber-300 bg-amber-50/30" :
-        isInTransit ? "border-blue-300 bg-blue-50/30" :
-        isDelivered ? "border-green-300 bg-green-50/20 opacity-70" :
-        "border-border"
-      }`}
-      onClick={onOpen}
-    >
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap mb-1">
-              <span className="font-semibold text-foreground">{event.eventName}</span>
-              <StatusPill status={event.packingStatus} />
-            </div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              <span className="flex items-center gap-1"><Users className="w-3.5 h-3.5" /> {event.clientName}</span>
-              <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5" /> {event.eventDate}{event.eventTime ? ` @ ${event.eventTime}` : ""}</span>
-              {event.guestCount && <span className="flex items-center gap-1"><Users className="w-3.5 h-3.5" /> {event.guestCount} guests</span>}
-            </div>
-            {event.deliveryAddress && (
-              <p className="text-sm text-foreground mt-1.5 flex items-start gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                <span>{event.deliveryAddress}</span>
-              </p>
-            )}
-            {event.assignedDriverName && (
-              <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                <Truck className="w-3 h-3" /> Assigned to: <span className="font-medium">{event.assignedDriverName}</span>
-              </p>
-            )}
-          </div>
-          <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0 mt-1" />
-        </div>
-      </CardContent>
-    </Card>
-  );
+function formatDate(d: string) {
+  const [y, m, day] = d.split("-");
+  return new Date(parseInt(y), parseInt(m) - 1, parseInt(day)).toLocaleDateString("en-US", {
+    weekday: "short", month: "short", day: "numeric", year: "numeric",
+  });
 }
 
-function DeliveryDetail({ event, onClose, onRefresh }: { event: CateringEvent; onClose: () => void; onRefresh: () => void }) {
-  const { user } = useAuth();
-  const [driverName, setDriverName] = useState(event.assignedDriverName ?? user?.name ?? "");
-  const [deliveryNotes, setDeliveryNotes] = useState("");
+function daysUntil(d: string) {
+  const [y, m, day] = d.split("-");
+  const eventDate = new Date(parseInt(y), parseInt(m) - 1, parseInt(day));
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const diff = Math.round((eventDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  if (diff < 0) return `${Math.abs(diff)}d ago`;
+  return `In ${diff} days`;
+}
 
-  const { data, refetch } = trpc.catering.getEvent.useQuery({ id: event.id });
-  const packingItems = (data?.packingItems ?? []) as PackingItem[];
-  const liveEvent = (data?.event ?? event) as CateringEvent;
+// ── Claim Shift Dialog ──────────────────────────────────────────────────────
+function ClaimShiftDialog({ event, open, onClose, onClaimed }: {
+  event: CateringEvent; open: boolean; onClose: () => void; onClaimed: () => void;
+}) {
+  const [role, setRole] = useState("driver");
+  const [notes, setNotes] = useState("");
 
-  const claimMutation = trpc.catering.claimDelivery.useMutation({
-    onSuccess: () => { toast.success("Delivery claimed!"); refetch(); onRefresh(); },
+  const claimMutation = trpc.catering.claimShift.useMutation({
+    onSuccess: () => { toast.success("Shift claimed! You're on the schedule."); onClaimed(); onClose(); },
     onError: (e: { message: string }) => toast.error(e.message),
   });
-
-  const updateItemMutation = trpc.catering.updatePackingItem.useMutation({
-    onSuccess: () => refetch(),
-    onError: (e: { message: string }) => toast.error(e.message),
-  });
-
-  const driverConfirmMutation = trpc.catering.driverConfirm.useMutation({
-    onSuccess: () => { toast.success("Order received — ready to go!"); refetch(); onRefresh(); },
-    onError: (e: { message: string }) => toast.error(e.message),
-  });
-
-  const markDeliveredMutation = trpc.catering.markDelivered.useMutation({
-    onSuccess: () => { toast.success("Delivery complete!"); refetch(); onRefresh(); onClose(); },
-    onError: (e: { message: string }) => toast.error(e.message),
-  });
-
-  const status = liveEvent.packingStatus;
-  const allDriverChecked = packingItems.length > 0 && packingItems.every(i => i.driverChecked);
 
   return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Truck className="w-4 h-4 text-amber-600" />
-            <span className="truncate">{liveEvent.eventName}</span>
-          </DialogTitle>
+          <DialogTitle>Claim Shift</DialogTitle>
         </DialogHeader>
-
-        {/* Status banner */}
-        {status === "pending" && (
-          <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm text-gray-700">
-            <Clock className="w-4 h-4 shrink-0" />
-            <span>This order is still being packed by the kitchen. Check back when it's ready.</span>
-          </div>
-        )}
-        {status === "kitchen_confirmed" && (
-          <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
-            <Package className="w-4 h-4 shrink-0" />
-            <span>Order is packed and ready for pickup! Verify all items below, then confirm receipt.</span>
-          </div>
-        )}
-        {status === "driver_confirmed" && (
-          <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800">
-            <Truck className="w-4 h-4 shrink-0" />
-            <span>Order is in transit. Mark as delivered when you arrive.</span>
-          </div>
-        )}
-        {status === "delivered" && (
-          <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-green-800">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>Delivery complete! {liveEvent.deliveredAt && `Delivered at ${new Date(liveEvent.deliveredAt).toLocaleString()}`}</span>
-          </div>
-        )}
-
-        {/* Event info */}
-        <div className="space-y-2 text-sm mt-1">
-          <div className="grid grid-cols-2 gap-2">
-            <div className="flex items-center gap-1.5 text-muted-foreground">
-              <Users className="w-3.5 h-3.5" /> <span className="font-medium text-foreground">{liveEvent.clientName}</span>
-            </div>
-            <div className="flex items-center gap-1.5 text-muted-foreground">
-              <Calendar className="w-3.5 h-3.5" /> {liveEvent.eventDate}{liveEvent.eventTime ? ` @ ${liveEvent.eventTime}` : ""}
-            </div>
-            {liveEvent.clientPhone && (
-              <a href={`tel:${liveEvent.clientPhone}`} className="flex items-center gap-1.5 text-blue-600 hover:underline">
-                <Phone className="w-3.5 h-3.5" /> {liveEvent.clientPhone}
-              </a>
+        <div className="space-y-4 pt-2">
+          <div className="bg-gray-50 rounded-lg p-3 text-sm space-y-1">
+            <p className="font-semibold">{event.eventName}</p>
+            <p className="text-gray-600">{event.clientName} · {formatDate(event.eventDate)}{event.eventTime && ` at ${event.eventTime}`}</p>
+            {event.deliveryAddress && (
+              <p className="text-gray-500 flex items-center gap-1"><MapPin className="w-3 h-3" />{event.deliveryAddress}</p>
             )}
-            {liveEvent.clientEmail && (
-              <a href={`mailto:${liveEvent.clientEmail}`} className="flex items-center gap-1.5 text-blue-600 hover:underline truncate">
-                <Mail className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">{liveEvent.clientEmail}</span>
-              </a>
-            )}
+            {event.guestCount && <p className="text-gray-500 flex items-center gap-1"><Users className="w-3 h-3" />{event.guestCount} guests</p>}
+            {event.orderTotal && <p className="text-green-700 font-semibold">${parseFloat(event.orderTotal).toFixed(2)}</p>}
           </div>
-
-          {liveEvent.deliveryAddress && (
-            <div className="bg-muted/40 rounded-lg p-3">
-              <div className="flex items-start gap-2">
-                <MapPin className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-medium text-foreground">Delivery Address</p>
-                  <p className="text-muted-foreground">{liveEvent.deliveryAddress}</p>
-                  <a
-                    href={`https://maps.google.com/?q=${encodeURIComponent(liveEvent.deliveryAddress)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-blue-600 hover:underline mt-0.5 inline-block"
-                    onClick={e => e.stopPropagation()}
-                  >
-                    Open in Maps →
-                  </a>
-                </div>
-              </div>
+          <div>
+            <label className="text-xs font-medium text-gray-600 mb-1.5 block">Your Role</label>
+            <div className="grid grid-cols-2 gap-2">
+              {ROLE_OPTIONS.map(r => (
+                <button key={r} onClick={() => setRole(r)}
+                  className={`px-3 py-2 rounded-lg text-sm border transition-colors capitalize ${
+                    role === r ? "bg-amber-500 text-white border-amber-500" : "border-gray-200 hover:border-amber-300 hover:bg-amber-50"
+                  }`}>
+                  {r}
+                </button>
+              ))}
             </div>
-          )}
-
-          {liveEvent.deliveryNotes && (
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-              <p className="text-xs font-medium text-amber-800 mb-0.5">Special Instructions</p>
-              <p className="text-sm text-amber-900">{liveEvent.deliveryNotes}</p>
-            </div>
-          )}
-
-          {liveEvent.menuSummary && (
-            <div className="text-xs text-muted-foreground italic border-t border-border pt-2">
-              {liveEvent.menuSummary}
-            </div>
-          )}
-        </div>
-
-        {/* Packing list */}
-        {packingItems.length > 0 && (
-          <div className="mt-3">
-            <h3 className="text-sm font-semibold mb-2 flex items-center gap-1.5">
-              <ClipboardList className="w-4 h-4 text-amber-600" />
-              Packing List ({packingItems.length} items)
-            </h3>
-            <div className="border border-border rounded-lg overflow-hidden">
-              <div className="grid grid-cols-[1fr_80px] gap-2 px-3 py-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide bg-muted/20 border-b border-border">
-                <div>Item</div>
-                <div className="text-center">Verify ✓</div>
-              </div>
-              <div className="divide-y divide-border">
-                {packingItems.map(item => (
-                  <div key={item.id} className="grid grid-cols-[1fr_80px] items-center gap-2 px-3 py-2.5 hover:bg-muted/10">
-                    <div>
-                      <span className={`text-sm ${item.driverChecked ? "line-through text-muted-foreground" : "text-foreground"}`}>
-                        {item.itemName}
-                      </span>
-                      <span className="text-xs text-muted-foreground ml-2">
-                        {parseFloat(item.quantity) % 1 === 0 ? parseInt(item.quantity) : parseFloat(item.quantity)} {item.unit}
-                      </span>
-                      {item.notes && <p className="text-xs text-muted-foreground italic mt-0.5">{item.notes}</p>}
-                    </div>
-                    <div className="flex justify-center">
-                      <button
-                        onClick={() => {
-                          if (status !== "kitchen_confirmed" && status !== "driver_confirmed") return;
-                          updateItemMutation.mutate({ id: item.id, driverChecked: !item.driverChecked });
-                        }}
-                        disabled={status !== "kitchen_confirmed" && status !== "driver_confirmed"}
-                        className={`w-7 h-7 rounded border-2 flex items-center justify-center transition-colors ${
-                          item.driverChecked
-                            ? "bg-blue-500 border-blue-500 text-white"
-                            : "border-border hover:border-blue-400"
-                        } disabled:opacity-40 disabled:cursor-not-allowed`}
-                      >
-                        {item.driverChecked && <Check className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            {status === "kitchen_confirmed" && !allDriverChecked && (
-              <p className="text-xs text-amber-700 mt-1.5 flex items-center gap-1">
-                <AlertCircle className="w-3.5 h-3.5" /> Check off each item to confirm you received it before confirming.
-              </p>
-            )}
           </div>
-        )}
-
-        {/* Driver name input */}
-        {(status === "kitchen_confirmed" || status === "driver_confirmed") && (
-          <div className="mt-3">
-            <label className="text-sm font-medium">Your Name (Driver)</label>
-            <Input
-              value={driverName}
-              onChange={e => setDriverName(e.target.value)}
-              placeholder="Enter your name"
-              className="mt-1"
-            />
+          <div>
+            <label className="text-xs font-medium text-gray-600 mb-1 block">Notes (optional)</label>
+            <input value={notes} onChange={e => setNotes(e.target.value)}
+              placeholder="e.g., I have a large vehicle, can help with setup..."
+              className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm" />
           </div>
-        )}
-
-        {/* Action buttons */}
-        <div className="flex flex-col gap-2 mt-4 pt-3 border-t border-border">
-          {status === "kitchen_confirmed" && !liveEvent.assignedDriverName && (
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onClose} className="flex-1">Cancel</Button>
             <Button
-              variant="outline"
-              onClick={() => claimMutation.mutate({ eventId: liveEvent.id, driverName: driverName || "Driver" })}
-              disabled={claimMutation.isPending || !driverName}
-            >
-              <Truck className="w-4 h-4 mr-1.5" />
-              {claimMutation.isPending ? "Claiming..." : "Claim This Delivery"}
+              onClick={() => claimMutation.mutate({ eventId: event.id, role, notes: notes || undefined })}
+              disabled={claimMutation.isPending}
+              className="flex-1 bg-amber-500 hover:bg-amber-600 text-white">
+              {claimMutation.isPending ? "Claiming..." : "Claim Shift"}
             </Button>
-          )}
-          {status === "kitchen_confirmed" && (
-            <Button
-              onClick={() => driverConfirmMutation.mutate({ eventId: liveEvent.id, confirmedBy: driverName || "Driver" })}
-              disabled={driverConfirmMutation.isPending || !driverName}
-              className="bg-blue-600 hover:bg-blue-700 text-white"
-            >
-              <Package className="w-4 h-4 mr-1.5" />
-              {driverConfirmMutation.isPending ? "Confirming..." : "Confirm Order Received ✓"}
-            </Button>
-          )}
-          {status === "driver_confirmed" && liveEvent.deliveryType === "delivery" && (
-            <Button
-              onClick={() => markDeliveredMutation.mutate({ eventId: liveEvent.id, driverName: driverName || "Driver", notes: deliveryNotes || undefined })}
-              disabled={markDeliveredMutation.isPending || !driverName}
-              className="bg-green-600 hover:bg-green-700 text-white"
-            >
-              <CheckCircle2 className="w-4 h-4 mr-1.5" />
-              {markDeliveredMutation.isPending ? "Marking..." : "Mark as Delivered ✓"}
-            </Button>
-          )}
-          {status === "driver_confirmed" && liveEvent.deliveryType === "pickup" && (
-            <Button
-              onClick={() => markDeliveredMutation.mutate({ eventId: liveEvent.id, driverName: driverName || "Driver" })}
-              disabled={markDeliveredMutation.isPending || !driverName}
-              className="bg-green-600 hover:bg-green-700 text-white"
-            >
-              <CheckCircle2 className="w-4 h-4 mr-1.5" />
-              {markDeliveredMutation.isPending ? "Marking..." : "Mark as Picked Up ✓"}
-            </Button>
-          )}
-          <Button variant="outline" onClick={onClose}>Close</Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
   );
 }
 
-export default function DriverPortalPage() {
-  const [selectedEvent, setSelectedEvent] = useState<CateringEvent | null>(null);
-  const [activeTab, setActiveTab] = useState<"available" | "mine" | "all">("available");
-  const { user } = useAuth();
+// ── Event Card ──────────────────────────────────────────────────────────────
+function EventCard({ event, currentUserId, currentUserName, onRefresh }: {
+  event: CateringEvent;
+  currentUserId: string | undefined;
+  currentUserName: string | undefined;
+  onRefresh: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [showClaim, setShowClaim] = useState(false);
 
-  const { data: events = [], refetch } = trpc.catering.listEvents.useQuery({ restaurantSlug: "sangrias" });
-  const allEvents = events as CateringEvent[];
+  const { data: claims = [] } = trpc.catering.listStaffClaims.useQuery({ eventId: event.id });
+  const { data: eventData } = trpc.catering.getEvent.useQuery({ id: event.id }, { enabled: expanded });
+  const packingItems: PackingItem[] = ((eventData as any)?.packingItems ?? []) as PackingItem[];
 
-  const myName = user?.name ?? user?.email ?? "";
+  const unclaimMutation = trpc.catering.unclaimShift.useMutation({
+    onSuccess: () => { toast.success("Shift unclaimed"); onRefresh(); },
+    onError: (e: { message: string }) => toast.error(e.message),
+  });
+  const markDelivered = trpc.catering.markDelivered.useMutation({
+    onSuccess: () => { toast.success("Marked as delivered!"); onRefresh(); },
+    onError: (e: { message: string }) => toast.error(e.message),
+  });
 
-  const available = allEvents.filter(e =>
-    (e.packingStatus === "kitchen_confirmed" || e.packingStatus === "driver_confirmed") &&
-    e.deliveryType === "delivery"
-  );
-
-  const mine = allEvents.filter(e =>
-    e.assignedDriverName && myName && e.assignedDriverName.toLowerCase().includes(myName.toLowerCase())
-  );
-
-  const displayEvents = activeTab === "available" ? available : activeTab === "mine" ? mine : allEvents;
-
-  const tabs = [
-    { key: "available" as const, label: "Available", count: available.length },
-    { key: "mine" as const, label: "My Deliveries", count: mine.length },
-    { key: "all" as const, label: "All Events", count: allEvents.length },
-  ];
+  const typedClaims = claims as unknown as StaffClaim[];
+  const myClaim = typedClaims.find(c => c.userId === currentUserId);
+  const statusCfg = STATUS_CONFIG[event.packingStatus] ?? STATUS_CONFIG.pending;
+  const urgency = daysUntil(event.eventDate);
+  const isUrgent = urgency === "Today" || urgency === "Tomorrow";
+  const isPast = urgency.endsWith("d ago");
 
   return (
-    <div className="p-4 md:p-6 max-w-2xl">
+    <Card className={`overflow-hidden transition-all ${isUrgent ? "ring-2 ring-amber-400" : ""} ${isPast ? "opacity-60" : ""}`}>
+      <CardContent className="p-0">
+        {/* Header */}
+        <div className="p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex-1 min-w-0">
+              {/* Name + badges */}
+              <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                <h3 className="font-bold text-base">{event.eventName}</h3>
+                <EventTypeTag type={event.eventType} />
+                <span className={`text-xs font-medium border rounded-full px-2 py-0.5 ${statusCfg.bg} ${statusCfg.color}`}>
+                  {statusCfg.label}
+                </span>
+                {isUrgent && (
+                  <span className="text-xs font-semibold bg-red-100 text-red-700 border border-red-200 rounded-full px-2 py-0.5 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" /> {urgency}
+                  </span>
+                )}
+                {!isUrgent && !isPast && (
+                  <span className="text-xs text-gray-400">{urgency}</span>
+                )}
+              </div>
+
+              {/* Key info grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1 text-sm">
+                <div className="flex items-center gap-1.5 text-gray-700">
+                  <Calendar className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span className="font-medium">{formatDate(event.eventDate)}</span>
+                </div>
+                {event.eventTime && (
+                  <div className="flex items-center gap-1.5 text-gray-700">
+                    <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span>{event.eventTime}</span>
+                  </div>
+                )}
+                {event.guestCount && (
+                  <div className="flex items-center gap-1.5 text-gray-700">
+                    <Users className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span>{event.guestCount} guests</span>
+                  </div>
+                )}
+                {event.orderTotal && (
+                  <div className="flex items-center gap-1.5 text-green-700 font-semibold">
+                    <DollarSign className="w-3.5 h-3.5 shrink-0" />
+                    <span>${parseFloat(event.orderTotal).toFixed(2)}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Client + contact */}
+              <div className="flex items-center gap-3 mt-1.5 text-sm text-gray-500 flex-wrap">
+                <span className="font-medium text-gray-700">{event.clientName}</span>
+                {event.clientPhone && (
+                  <a href={`tel:${event.clientPhone}`} className="flex items-center gap-1 hover:text-amber-600 transition-colors">
+                    <Phone className="w-3 h-3" />{event.clientPhone}
+                  </a>
+                )}
+                {event.clientEmail && (
+                  <a href={`mailto:${event.clientEmail}`} className="flex items-center gap-1 hover:text-amber-600 transition-colors truncate max-w-[180px]">
+                    <Mail className="w-3 h-3 shrink-0" /><span className="truncate">{event.clientEmail}</span>
+                  </a>
+                )}
+              </div>
+
+              {/* Address */}
+              {event.deliveryAddress && (
+                <div className="flex items-center gap-1.5 mt-1 text-sm text-gray-500">
+                  <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span className="flex-1 truncate">{event.deliveryAddress}</span>
+                  <a href={`https://maps.google.com/?q=${encodeURIComponent(event.deliveryAddress)}`}
+                    target="_blank" rel="noopener noreferrer"
+                    className="text-xs text-blue-600 hover:underline shrink-0 flex items-center gap-0.5"
+                    onClick={e => e.stopPropagation()}>
+                    <Navigation className="w-3 h-3" /> Directions
+                  </a>
+                </div>
+              )}
+
+              {/* Staff claimed */}
+              {typedClaims.length > 0 && (
+                <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                  <UserCheck className="w-3.5 h-3.5 text-green-600 shrink-0" />
+                  <span className="text-xs text-gray-500">Staff:</span>
+                  {typedClaims.map(c => (
+                    <span key={c.id} className={`text-xs rounded-full px-2 py-0.5 border ${
+                      c.userId === currentUserId
+                        ? "bg-amber-100 text-amber-800 border-amber-300 font-semibold"
+                        : "bg-gray-100 text-gray-600 border-gray-200"
+                    }`}>
+                      {c.userName} ({c.role})
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Right: claim button + expand */}
+            <div className="flex flex-col items-end gap-2 shrink-0">
+              {!myClaim ? (
+                <Button size="sm" onClick={() => setShowClaim(true)}
+                  className="bg-amber-500 hover:bg-amber-600 text-white text-xs whitespace-nowrap">
+                  <UserCheck className="w-3.5 h-3.5 mr-1" /> Claim Shift
+                </Button>
+              ) : (
+                <div className="flex flex-col items-end gap-1">
+                  <span className="text-xs bg-green-100 text-green-700 border border-green-200 rounded-full px-2 py-0.5 flex items-center gap-1 whitespace-nowrap">
+                    <Check className="w-3 h-3" /> {myClaim.role}
+                  </span>
+                  <button
+                    onClick={() => unclaimMutation.mutate({ eventId: event.id })}
+                    className="text-xs text-gray-400 hover:text-red-500 transition-colors flex items-center gap-0.5">
+                    <UserX className="w-3 h-3" /> Unclaim
+                  </button>
+                </div>
+              )}
+              <button onClick={() => setExpanded(!expanded)} className="text-gray-400 hover:text-gray-600 mt-1">
+                {expanded ? <ChevronDown className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Expanded details */}
+        {expanded && (
+          <div className="border-t px-4 pb-4 pt-3 space-y-4">
+            {event.menuSummary && (
+              <p className="text-sm text-gray-600 bg-amber-50 border border-amber-100 rounded-lg p-3">{event.menuSummary}</p>
+            )}
+            {event.deliveryNotes && (
+              <div className="text-sm bg-blue-50 border border-blue-100 rounded-lg p-3">
+                <p className="font-medium text-blue-800 mb-0.5">Delivery Instructions</p>
+                <p className="text-blue-700">{event.deliveryNotes}</p>
+              </div>
+            )}
+
+            {/* Vehicle */}
+            {(event.vehicleNote || event.isPersonalCar !== null) && (
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                {event.isPersonalCar ? <Car className="w-4 h-4 text-amber-500" /> : <Building2 className="w-4 h-4 text-blue-500" />}
+                <span>{event.isPersonalCar ? "Personal vehicle" : "Company vehicle"}{event.vehicleNote ? `: ${event.vehicleNote}` : ""}</span>
+              </div>
+            )}
+
+            {/* Packing list (read-only for drivers) */}
+            {packingItems.length > 0 && (
+              <div>
+                <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                  <Package className="w-4 h-4" /> Packing List
+                  <span className="text-xs font-normal text-gray-400">
+                    ({packingItems.filter(i => i.kitchenChecked).length}/{packingItems.length} packed by kitchen)
+                  </span>
+                </h4>
+                <div className="space-y-1">
+                  {packingItems.map(item => (
+                    <div key={item.id} className={`flex items-center justify-between text-sm rounded-lg px-3 py-2 ${item.kitchenChecked ? "bg-green-50 border border-green-100" : "bg-gray-50"}`}>
+                      <div className="flex items-center gap-2">
+                        {item.kitchenChecked
+                          ? <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
+                          : <Clock className="w-4 h-4 text-gray-300 shrink-0" />}
+                        <span className={item.kitchenChecked ? "text-gray-700" : "text-gray-500"}>{item.itemName}</span>
+                        {item.notes && <span className="text-gray-400 text-xs">({item.notes})</span>}
+                      </div>
+                      <span className="text-gray-500 shrink-0">{item.quantity} {item.unit}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Action buttons */}
+            {event.packingStatus === "driver_confirmed" && myClaim && (
+              <Button
+                onClick={() => markDelivered.mutate({ eventId: event.id, driverName: currentUserName ?? myClaim.userName })}
+                disabled={markDelivered.isPending}
+                className="w-full bg-green-500 hover:bg-green-600 text-white">
+                <CheckCircle2 className="w-4 h-4 mr-2" /> Mark as Delivered
+              </Button>
+            )}
+            {event.packingStatus === "delivered" && (
+              <div className="flex items-center justify-center gap-2 text-green-600 font-medium py-2">
+                <CheckCircle2 className="w-5 h-5" />
+                Delivered {event.deliveredAt ? new Date(event.deliveredAt).toLocaleDateString() : ""}
+              </div>
+            )}
+            {event.packingStatus === "kitchen_confirmed" && (
+              <div className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3 flex items-center gap-2">
+                <Package className="w-4 h-4 shrink-0" />
+                Order is packed and ready for pickup. Head to Sangrias to collect.
+              </div>
+            )}
+            {event.packingStatus === "pending" && (
+              <div className="text-sm text-gray-500 bg-gray-50 rounded-lg p-3 flex items-center gap-2">
+                <Clock className="w-4 h-4 shrink-0" />
+                Kitchen is still packing this order. Check back closer to the event.
+              </div>
+            )}
+          </div>
+        )}
+      </CardContent>
+
+      <ClaimShiftDialog event={event} open={showClaim} onClose={() => setShowClaim(false)} onClaimed={onRefresh} />
+    </Card>
+  );
+}
+
+// ── Main Page ───────────────────────────────────────────────────────────────
+export default function DriverPortalPage() {
+  const { user } = useAuth();
+  const [filter, setFilter] = useState<"upcoming" | "all">("upcoming");
+
+  const { data: events = [], refetch } = trpc.catering.listEvents.useQuery({ restaurantSlug: "sangrias" });
+  const typedEvents = events as unknown as CateringEvent[];
+
+  if (!user) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 p-6 text-center">
+        <Truck className="w-12 h-12 text-amber-500 opacity-60" />
+        <h2 className="text-xl font-bold">Driver Portal</h2>
+        <p className="text-gray-500 max-w-sm">Sign in to view available shifts, claim deliveries, and manage your schedule.</p>
+        <Button onClick={() => window.location.href = getLoginUrl()} className="bg-amber-500 hover:bg-amber-600 text-white">
+          Sign In to Continue
+        </Button>
+      </div>
+    );
+  }
+
+  // Sort by date ascending (upcoming first)
+  const sortedEvents = [...typedEvents].sort((a, b) => a.eventDate.localeCompare(b.eventDate));
+  const upcomingEvents = sortedEvents.filter(e => e.packingStatus !== "delivered");
+  const displayEvents = filter === "upcoming" ? upcomingEvents : sortedEvents;
+
+  const counts = {
+    upcoming: upcomingEvents.length,
+    ready: typedEvents.filter(e => e.packingStatus === "kitchen_confirmed").length,
+    inTransit: typedEvents.filter(e => e.packingStatus === "driver_confirmed").length,
+    delivered: typedEvents.filter(e => e.packingStatus === "delivered").length,
+  };
+
+  return (
+    <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-5">
       {/* Header */}
-      <div className="flex items-center gap-3 mb-5">
-        <Truck className="w-7 h-7 text-amber-600 shrink-0" />
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-xl md:text-2xl font-bold text-foreground">Driver Portal</h1>
-          <p className="text-muted-foreground text-sm">Sangrias — Catering delivery management</p>
+          <div className="flex items-center gap-2">
+            <Truck className="w-6 h-6 text-amber-500" />
+            <h1 className="text-xl font-bold">Driver Portal</h1>
+          </div>
+          <p className="text-sm text-gray-500 mt-0.5">Welcome, {user.name} · Claim shifts ahead of time</p>
+        </div>
+        <div className="flex gap-2 text-center">
+          {[
+            { label: "Upcoming", value: counts.upcoming, color: "text-amber-700", bg: "bg-amber-50 border-amber-200" },
+            { label: "Ready",    value: counts.ready,    color: "text-orange-700", bg: "bg-orange-50 border-orange-200" },
+            { label: "Transit",  value: counts.inTransit, color: "text-blue-700", bg: "bg-blue-50 border-blue-200" },
+            { label: "Done",     value: counts.delivered, color: "text-green-700", bg: "bg-green-50 border-green-200" },
+          ].map(({ label, value, color, bg }) => (
+            <div key={label} className={`border rounded-lg px-3 py-2 ${bg}`}>
+              <p className={`text-lg font-bold ${color}`}>{value}</p>
+              <p className={`text-xs ${color} opacity-80`}>{label}</p>
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* Stats row */}
-      <div className="grid grid-cols-3 gap-3 mb-5">
-        <Card className="border-border">
-          <CardContent className="p-3">
-            <div className="flex items-center gap-1.5 mb-1">
-              <Package className="w-4 h-4 text-amber-600" />
-              <span className="text-xs text-muted-foreground">Ready</span>
-            </div>
-            <div className="text-2xl font-bold text-amber-700">
-              {allEvents.filter(e => e.packingStatus === "kitchen_confirmed").length}
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-border">
-          <CardContent className="p-3">
-            <div className="flex items-center gap-1.5 mb-1">
-              <Truck className="w-4 h-4 text-blue-600" />
-              <span className="text-xs text-muted-foreground">In Transit</span>
-            </div>
-            <div className="text-2xl font-bold text-blue-700">
-              {allEvents.filter(e => e.packingStatus === "driver_confirmed").length}
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-border">
-          <CardContent className="p-3">
-            <div className="flex items-center gap-1.5 mb-1">
-              <CheckCircle2 className="w-4 h-4 text-green-600" />
-              <span className="text-xs text-muted-foreground">Delivered</span>
-            </div>
-            <div className="text-2xl font-bold text-green-700">
-              {allEvents.filter(e => e.packingStatus === "delivered").length}
-            </div>
-          </CardContent>
-        </Card>
+      {/* Info banner */}
+      <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800 flex items-start gap-2">
+        <Star className="w-4 h-4 shrink-0 mt-0.5 text-blue-500" />
+        <div>
+          <span className="font-semibold">Gig-style scheduling:</span> Claim shifts days or weeks in advance. Multiple staff can claim the same event for large orders (weddings, corporate events). Remember — Sangrias is 20+ minutes away, plan accordingly.
+        </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-1.5 mb-4">
-        {tabs.map(tab => (
-          <button
-            key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-              activeTab === tab.key
-                ? "bg-amber-600 text-white border-amber-600"
-                : "bg-background text-muted-foreground border-border hover:border-amber-400 hover:text-foreground"
-            }`}
-          >
-            {tab.label}
-            {tab.count > 0 && (
-              <span className={`ml-1 ${activeTab === tab.key ? "opacity-80" : "opacity-60"}`}>
-                ({tab.count})
-              </span>
-            )}
+      {/* Filter tabs */}
+      <div className="flex gap-1.5">
+        {[
+          { key: "upcoming" as const, label: `Upcoming (${counts.upcoming})` },
+          { key: "all" as const, label: `All Events (${sortedEvents.length})` },
+        ].map(({ key, label }) => (
+          <button key={key} onClick={() => setFilter(key)}
+            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
+              filter === key ? "bg-amber-500 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+            }`}>
+            {label}
           </button>
         ))}
       </div>
 
       {/* Event list */}
       {displayEvents.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground border border-dashed border-border rounded-lg">
-          <Truck className="w-10 h-10 mx-auto mb-3 opacity-30" />
-          <p className="text-sm">
-            {activeTab === "available" ? "No deliveries available right now." :
-             activeTab === "mine" ? "No deliveries assigned to you yet." :
-             "No catering events found."}
-          </p>
-          {activeTab === "available" && (
-            <p className="text-xs mt-1">Events will appear here once the kitchen confirms packing.</p>
-          )}
+        <div className="text-center py-16 text-gray-400">
+          <Truck className="w-12 h-12 mx-auto mb-3 opacity-30" />
+          <p className="font-medium">No upcoming events</p>
+          <p className="text-sm mt-1">Check back later for new catering shifts</p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {displayEvents.map(event => (
-            <DeliveryCard
+            <EventCard
               key={event.id}
-              event={event as CateringEvent}
-              onOpen={() => setSelectedEvent(event as CateringEvent)}
+              event={event}
+              currentUserId={user.openId}
+              currentUserName={user.name ?? undefined}
+              onRefresh={refetch}
             />
           ))}
         </div>
-      )}
-
-      {selectedEvent && (
-        <DeliveryDetail
-          event={selectedEvent}
-          onClose={() => setSelectedEvent(null)}
-          onRefresh={() => refetch()}
-        />
       )}
     </div>
   );

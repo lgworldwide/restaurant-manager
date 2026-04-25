@@ -1112,6 +1112,120 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         }).where(eq(cateringEvents.id, input.eventId));
         return { success: true };
       }),
+
+    // ── Staff Claims (multi-staff per event) ──────────────────────────────────
+    listStaffClaims: publicProcedure
+      .input(z.object({ eventId: z.number() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const sql = await import("drizzle-orm");
+        const { default: mysql } = await import("mysql2/promise");
+        // Use raw query since catering_staff_claims is not in Drizzle schema yet
+        const conn = await mysql.createConnection(process.env.DATABASE_URL!);
+        const [rows] = await conn.execute("SELECT * FROM catering_staff_claims WHERE eventId = ? ORDER BY claimedAt ASC", [input.eventId]);
+        await conn.end();
+        return rows as any[];
+      }),
+    claimShift: protectedProcedure
+      .input(z.object({ eventId: z.number(), role: z.string().default("driver"), notes: z.string().optional() }))
+      .mutation(async ({ input, ctx }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { default: mysql } = await import("mysql2/promise");
+        const conn = await mysql.createConnection(process.env.DATABASE_URL!);
+        // Check if already claimed
+        const [existing] = await conn.execute("SELECT id FROM catering_staff_claims WHERE eventId = ? AND userId = ?", [input.eventId, ctx.user.openId]);
+        if ((existing as any[]).length > 0) {
+          await conn.end();
+          throw new Error("You have already claimed this shift");
+        }
+        await conn.execute(
+          "INSERT INTO catering_staff_claims (eventId, userId, userName, role, notes) VALUES (?, ?, ?, ?, ?)",
+          [input.eventId, ctx.user.openId, ctx.user.name, input.role, input.notes ?? null]
+        );
+        await conn.end();
+        return { success: true };
+      }),
+    unclaimShift: protectedProcedure
+      .input(z.object({ eventId: z.number() }))
+      .mutation(async ({ input, ctx }) => {
+        const { default: mysql } = await import("mysql2/promise");
+        const conn = await mysql.createConnection(process.env.DATABASE_URL!);
+        await conn.execute("DELETE FROM catering_staff_claims WHERE eventId = ? AND userId = ?", [input.eventId, ctx.user.openId]);
+        await conn.end();
+        return { success: true };
+      }),
+
+    // ── Vehicles ─────────────────────────────────────────────────────────────
+    listVehicles: publicProcedure
+      .input(z.object({ restaurantSlug: z.string().default("sangrias") }))
+      .query(async ({ input }) => {
+        const { default: mysql } = await import("mysql2/promise");
+        const conn = await mysql.createConnection(process.env.DATABASE_URL!);
+        const [rows] = await conn.execute("SELECT * FROM catering_vehicles WHERE restaurantSlug = ? AND isActive = 1 ORDER BY name", [input.restaurantSlug]);
+        await conn.end();
+        return rows as any[];
+      }),
+    assignVehicle: protectedProcedure
+      .input(z.object({ eventId: z.number(), vehicleId: z.number().nullable(), vehicleNote: z.string().optional(), isPersonalCar: z.boolean().default(false) }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringEvents } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(cateringEvents).set({
+          vehicleId: input.vehicleId,
+          vehicleNote: input.vehicleNote ?? null,
+          isPersonalCar: input.isPersonalCar ? 1 : 0,
+        } as any).where(eq(cateringEvents.id, input.eventId));
+        return { success: true };
+      }),
+
+    // ── Driver Location Tracking ──────────────────────────────────────────────
+    updateDriverLocation: protectedProcedure
+      .input(z.object({ latitude: z.number(), longitude: z.number(), eventId: z.number().optional(), heading: z.number().optional(), speed: z.number().optional() }))
+      .mutation(async ({ input, ctx }) => {
+        const { default: mysql } = await import("mysql2/promise");
+        const conn = await mysql.createConnection(process.env.DATABASE_URL!);
+        await conn.execute(
+          `INSERT INTO catering_driver_locations (userId, userName, eventId, latitude, longitude, heading, speed)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE userName=VALUES(userName), eventId=VALUES(eventId), latitude=VALUES(latitude), longitude=VALUES(longitude), heading=VALUES(heading), speed=VALUES(speed), updatedAt=NOW()`,
+          [ctx.user.openId, ctx.user.name, input.eventId ?? null, input.latitude, input.longitude, input.heading ?? null, input.speed ?? null]
+        );
+        await conn.end();
+        return { success: true };
+      }),
+    listDriverLocations: publicProcedure
+      .query(async () => {
+        const { default: mysql } = await import("mysql2/promise");
+        const conn = await mysql.createConnection(process.env.DATABASE_URL!);
+        // Only return locations updated in the last 2 hours
+        const [rows] = await conn.execute("SELECT * FROM catering_driver_locations WHERE updatedAt > DATE_SUB(NOW(), INTERVAL 2 HOUR)");
+        await conn.end();
+        return rows as any[];
+      }),
+
+    // ── Update event with new fields ──────────────────────────────────────────
+    updateEventMeta: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        eventType: z.string().optional(),
+        orderTotal: z.number().optional(),
+        latitude: z.number().optional(),
+        longitude: z.number().optional(),
+        claimingOpen: z.boolean().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringEvents } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const { id, ...rest } = input;
+        await db.update(cateringEvents).set(rest as any).where(eq(cateringEvents.id, id));
+        return { success: true };
+      }),
   }),
 });
 export type AppRouter = typeof appRouter;
