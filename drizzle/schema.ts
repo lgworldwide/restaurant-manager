@@ -324,3 +324,71 @@ export const tequilaProfiles = mysqlTable("tequila_profiles", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 export type TequilaProfile = typeof tequilaProfiles.$inferSelect;
+
+// ─── Catering Section (Sangrias) ──────────────────────────────────────────────
+
+// Catering events — each event is a delivery/pickup job
+export const cateringEvents = mysqlTable("catering_events", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 50 }).notNull().default("sangrias"),
+  eventName: varchar("eventName", { length: 200 }).notNull(),
+  clientName: varchar("clientName", { length: 200 }).notNull(),
+  clientPhone: varchar("clientPhone", { length: 30 }),
+  clientEmail: varchar("clientEmail", { length: 200 }),
+  eventDate: varchar("eventDate", { length: 20 }).notNull(), // YYYY-MM-DD
+  eventTime: varchar("eventTime", { length: 20 }),
+  guestCount: int("guestCount"),
+  deliveryType: varchar("deliveryType", { length: 20 }).notNull().default("pickup"), // pickup | delivery
+  deliveryAddress: text("deliveryAddress"),
+  deliveryNotes: text("deliveryNotes"),
+  menuSummary: text("menuSummary"), // free-text summary of what was ordered
+  // Packing workflow status
+  packingStatus: varchar("packingStatus", { length: 30 }).notNull().default("pending"), // pending | kitchen_confirmed | driver_confirmed | delivered
+  kitchenConfirmedAt: timestamp("kitchenConfirmedAt"),
+  kitchenConfirmedBy: varchar("kitchenConfirmedBy", { length: 100 }),
+  driverConfirmedAt: timestamp("driverConfirmedAt"),
+  driverConfirmedBy: varchar("driverConfirmedBy", { length: 100 }),
+  deliveredAt: timestamp("deliveredAt"),
+  driverNotes: text("driverNotes"),
+  // Driver assignment
+  assignedDriverId: int("assignedDriverId"),
+  assignedDriverName: varchar("assignedDriverName", { length: 100 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type CateringEvent = typeof cateringEvents.$inferSelect;
+
+// Catering inventory — ingredients/supplies tracked separately from food ordering
+export const cateringInventory = mysqlTable("catering_inventory", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 50 }).notNull().default("sangrias"),
+  category: varchar("category", { length: 100 }).notNull(), // Taco Bar, Fajita Bar, Box Lunch, Sides, Dips, Supplies
+  name: varchar("name", { length: 200 }).notNull(),
+  unit: varchar("unit", { length: 50 }).notNull().default("each"), // each, lb, oz, pint, pack, case
+  currentQty: decimal("currentQty", { precision: 8, scale: 2 }).notNull().default("0"),
+  parLevel: decimal("parLevel", { precision: 8, scale: 2 }).default("0"),
+  reorderPoint: decimal("reorderPoint", { precision: 8, scale: 2 }).default("0"),
+  notes: text("notes"),
+  isActive: boolean("isActive").notNull().default(true),
+  sortOrder: int("sortOrder").notNull().default(0),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type CateringInventoryItem = typeof cateringInventory.$inferSelect;
+
+// Packing list items — individual items that need to be packed for an event
+export const cateringPackingItems = mysqlTable("catering_packing_items", {
+  id: int("id").autoincrement().primaryKey(),
+  eventId: int("eventId").notNull(),
+  inventoryItemId: int("inventoryItemId"), // nullable — can be a custom item
+  itemName: varchar("itemName", { length: 200 }).notNull(),
+  quantity: decimal("quantity", { precision: 8, scale: 2 }).notNull().default("1"),
+  unit: varchar("unit", { length: 50 }).notNull().default("each"),
+  notes: text("notes"),
+  // Two-step confirmation
+  kitchenChecked: boolean("kitchenChecked").notNull().default(false),
+  driverChecked: boolean("driverChecked").notNull().default(false),
+  sortOrder: int("sortOrder").notNull().default(0),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type CateringPackingItem = typeof cateringPackingItems.$inferSelect;

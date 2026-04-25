@@ -868,5 +868,250 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return rows;
       }),
   }),
+
+  // ─── Catering ─────────────────────────────────────────────────────────────
+  catering: router({
+    // ── Inventory ────────────────────────────────────────────────────────────
+    listInventory: publicProcedure
+      .input(z.object({ restaurantSlug: z.string().default("sangrias") }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringInventory } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        return db.select().from(cateringInventory)
+          .where(eq(cateringInventory.restaurantSlug, input.restaurantSlug))
+          .orderBy(cateringInventory.sortOrder, cateringInventory.category, cateringInventory.name);
+      }),
+
+    updateInventoryQty: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        currentQty: z.string(),
+        parLevel: z.string().optional(),
+        reorderPoint: z.string().optional(),
+        notes: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringInventory } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(cateringInventory)
+          .set({
+            currentQty: input.currentQty,
+            ...(input.parLevel !== undefined && { parLevel: input.parLevel }),
+            ...(input.reorderPoint !== undefined && { reorderPoint: input.reorderPoint }),
+            ...(input.notes !== undefined && { notes: input.notes }),
+          })
+          .where(eq(cateringInventory.id, input.id));
+        return { success: true };
+      }),
+
+    // ── Events (packing list source) ─────────────────────────────────────────
+    listEvents: publicProcedure
+      .input(z.object({
+        restaurantSlug: z.string().default("sangrias"),
+        status: z.string().optional(), // pending | kitchen_confirmed | driver_confirmed | delivered
+      }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringEvents } = await import("../drizzle/schema");
+        const { eq, and } = await import("drizzle-orm");
+        const conditions: any[] = [eq(cateringEvents.restaurantSlug, input.restaurantSlug)];
+        if (input.status) conditions.push(eq(cateringEvents.packingStatus, input.status));
+        return db.select().from(cateringEvents)
+          .where(and(...conditions))
+          .orderBy(cateringEvents.eventDate, cateringEvents.eventTime);
+      }),
+
+    getEvent: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringEvents, cateringPackingItems } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const [event] = await db.select().from(cateringEvents).where(eq(cateringEvents.id, input.id));
+        if (!event) throw new Error("Event not found");
+        const packingItems = await db.select().from(cateringPackingItems)
+          .where(eq(cateringPackingItems.eventId, input.id))
+          .orderBy(cateringPackingItems.sortOrder, cateringPackingItems.itemName);
+        return { event, packingItems };
+      }),
+
+    createEvent: protectedProcedure
+      .input(z.object({
+        eventName: z.string(),
+        clientName: z.string(),
+        clientPhone: z.string().optional(),
+        clientEmail: z.string().optional(),
+        eventDate: z.string(),
+        eventTime: z.string().optional(),
+        guestCount: z.number().optional(),
+        deliveryType: z.enum(["pickup", "delivery"]).default("pickup"),
+        deliveryAddress: z.string().optional(),
+        deliveryNotes: z.string().optional(),
+        menuSummary: z.string().optional(),
+        restaurantSlug: z.string().default("sangrias"),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringEvents } = await import("../drizzle/schema");
+        const [result] = await db.insert(cateringEvents).values({
+          ...input,
+          packingStatus: "pending",
+        });
+        return { id: (result as any).insertId };
+      }),
+
+    updateEvent: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        eventName: z.string().optional(),
+        clientName: z.string().optional(),
+        clientPhone: z.string().optional(),
+        clientEmail: z.string().optional(),
+        eventDate: z.string().optional(),
+        eventTime: z.string().optional(),
+        guestCount: z.number().optional(),
+        deliveryType: z.enum(["pickup", "delivery"]).optional(),
+        deliveryAddress: z.string().optional(),
+        deliveryNotes: z.string().optional(),
+        menuSummary: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringEvents } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const { id, ...rest } = input;
+        await db.update(cateringEvents).set(rest).where(eq(cateringEvents.id, id));
+        return { success: true };
+      }),
+
+    deleteEvent: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringEvents, cateringPackingItems } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.delete(cateringPackingItems).where(eq(cateringPackingItems.eventId, input.id));
+        await db.delete(cateringEvents).where(eq(cateringEvents.id, input.id));
+        return { success: true };
+      }),
+
+    // ── Packing Items ─────────────────────────────────────────────────────────
+    addPackingItem: protectedProcedure
+      .input(z.object({
+        eventId: z.number(),
+        itemName: z.string(),
+        quantity: z.string().default("1"),
+        unit: z.string().default("each"),
+        notes: z.string().optional(),
+        inventoryItemId: z.number().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringPackingItems } = await import("../drizzle/schema");
+        const [result] = await db.insert(cateringPackingItems).values(input);
+        return { id: (result as any).insertId };
+      }),
+
+    updatePackingItem: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        itemName: z.string().optional(),
+        quantity: z.string().optional(),
+        unit: z.string().optional(),
+        notes: z.string().optional(),
+        kitchenChecked: z.boolean().optional(),
+        driverChecked: z.boolean().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringPackingItems } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const { id, ...rest } = input;
+        await db.update(cateringPackingItems).set(rest).where(eq(cateringPackingItems.id, id));
+        return { success: true };
+      }),
+
+    deletePackingItem: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringPackingItems } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.delete(cateringPackingItems).where(eq(cateringPackingItems.id, input.id));
+        return { success: true };
+      }),
+
+    // ── Packing Workflow (two-step approval) ──────────────────────────────────
+    kitchenConfirm: protectedProcedure
+      .input(z.object({ eventId: z.number(), confirmedBy: z.string() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringEvents } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(cateringEvents).set({
+          packingStatus: "kitchen_confirmed",
+          kitchenConfirmedAt: new Date(),
+          kitchenConfirmedBy: input.confirmedBy,
+        }).where(eq(cateringEvents.id, input.eventId));
+        return { success: true };
+      }),
+
+    driverConfirm: protectedProcedure
+      .input(z.object({ eventId: z.number(), confirmedBy: z.string() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringEvents } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(cateringEvents).set({
+          packingStatus: "driver_confirmed",
+          driverConfirmedAt: new Date(),
+          driverConfirmedBy: input.confirmedBy,
+        }).where(eq(cateringEvents.id, input.eventId));
+        return { success: true };
+      }),
+
+    markDelivered: protectedProcedure
+      .input(z.object({ eventId: z.number(), driverName: z.string(), notes: z.string().optional() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringEvents } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(cateringEvents).set({
+          packingStatus: "delivered",
+          deliveredAt: new Date(),
+          assignedDriverName: input.driverName,
+          driverNotes: input.notes,
+        }).where(eq(cateringEvents.id, input.eventId));
+        return { success: true };
+      }),
+
+    claimDelivery: protectedProcedure
+      .input(z.object({ eventId: z.number(), driverName: z.string() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { cateringEvents } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(cateringEvents).set({
+          assignedDriverName: input.driverName,
+        }).where(eq(cateringEvents.id, input.eventId));
+        return { success: true };
+      }),
+  }),
 });
 export type AppRouter = typeof appRouter;

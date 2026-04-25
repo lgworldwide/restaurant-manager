@@ -93,3 +93,13 @@
 - [x] Show brand name prominently on every search result item (e.g., "Patrón — Blanco")
 - [x] Brand name visible in both mobile card and desktop table row in search mode
 - [x] Search by brand name (e.g., "Patrón") returns all variants of that brand
+
+## Catering Section — Sangrias (Round 6)
+- [ ] Add catering DB tables: catering_events, catering_inventory, catering_packing_lists, catering_packing_items, catering_driver_claims
+- [ ] Build tRPC procedures: catering.events, catering.inventory, catering.packingLists, catering.driverPortal
+- [ ] Build CateringInventoryPage — ingredient list with quantity tracking, organized by menu category
+- [ ] Seed all catering inventory items from 2026 Sangrias catering menu
+- [ ] Build PackingListsPage — two-step approval (kitchen packs → driver receives)
+- [ ] Build DriverPortalPage — available deliveries, claim delivery, mark delivered, view packing list
+- [ ] Add Catering nav section to AppLayout sidebar under Sangrias
+- [ ] Wire all routes in App.tsx
