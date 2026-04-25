@@ -392,3 +392,131 @@ export const cateringPackingItems = mysqlTable("catering_packing_items", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 export type CateringPackingItem = typeof cateringPackingItems.$inferSelect;
+
+
+// ─── Employee Management ────────────────────────────────────────────
+export const employees = mysqlTable("employees", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 50 }).notNull(),
+  firstName: varchar("firstName", { length: 100 }).notNull(),
+  lastName: varchar("lastName", { length: 100 }).notNull(),
+  hireDate: timestamp("hireDate").notNull(),
+  role: varchar("role", { length: 50 }).notNull(), // Server, Bartender, Cook, Host, Manager, Busser, Floor Manager
+  phone: varchar("phone", { length: 30 }),
+  emergencyContactName: varchar("emergencyContactName", { length: 200 }),
+  emergencyContactPhone: varchar("emergencyContactPhone", { length: 30 }),
+  photoUrl: text("photoUrl"),
+  handbookAgreed: boolean("handbookAgreed").notNull().default(false),
+  handbookSignedDate: timestamp("handbookSignedDate"),
+  isActive: boolean("isActive").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type Employee = typeof employees.$inferSelect;
+
+export const employeeCredentials = mysqlTable("employee_credentials", {
+  id: int("id").autoincrement().primaryKey(),
+  employeeId: int("employeeId").notNull(),
+  type: varchar("type", { length: 50 }).notNull(), // bar_license, food_handler, custom
+  credentialName: varchar("credentialName", { length: 200 }).notNull(),
+  expirationDate: timestamp("expirationDate"),
+  issuedDate: timestamp("issuedDate"),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type EmployeeCredential = typeof employeeCredentials.$inferSelect;
+
+export const evaluationCriteria = mysqlTable("evaluation_criteria", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 50 }).notNull(),
+  category: varchar("category", { length: 100 }).notNull(),
+  name: varchar("name", { length: 300 }).notNull(),
+  sortOrder: int("sortOrder").notNull().default(0),
+  isActive: boolean("isActive").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type EvaluationCriteria = typeof evaluationCriteria.$inferSelect;
+
+export const evaluations = mysqlTable("evaluations", {
+  id: int("id").autoincrement().primaryKey(),
+  employeeId: int("employeeId").notNull(),
+  evaluatorName: varchar("evaluatorName", { length: 200 }).notNull(),
+  evaluationDate: timestamp("evaluationDate").notNull(),
+  totalScore: int("totalScore").notNull().default(0),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type Evaluation = typeof evaluations.$inferSelect;
+
+export const evaluationScores = mysqlTable("evaluation_scores", {
+  id: int("id").autoincrement().primaryKey(),
+  evaluationId: int("evaluationId").notNull(),
+  criteriaId: int("criteriaId").notNull(),
+  passed: boolean("passed").notNull().default(false),
+});
+export type EvaluationScore = typeof evaluationScores.$inferSelect;
+
+export const employeeSalesMetrics = mysqlTable("employee_sales_metrics", {
+  id: int("id").autoincrement().primaryKey(),
+  employeeId: int("employeeId").notNull(),
+  shiftDate: timestamp("shiftDate").notNull(),
+  totalSales: decimal("totalSales", { precision: 10, scale: 2 }).notNull().default("0"),
+  ticketCount: int("ticketCount").notNull().default(0),
+  guestCount: int("guestCount").notNull().default(0),
+  source: varchar("source", { length: 20 }).notNull().default("manual"), // toast_csv, manual
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type EmployeeSalesMetric = typeof employeeSalesMetrics.$inferSelect;
+
+
+// ─── Shift Scheduling ───────────────────────────────────────────────
+export const shifts = mysqlTable("shifts", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 50 }).notNull(),
+  shiftDate: timestamp("shiftDate").notNull(),
+  startTime: varchar("startTime", { length: 10 }).notNull(), // "09:00"
+  endTime: varchar("endTime", { length: 10 }).notNull(), // "17:00"
+  roleNeeded: varchar("roleNeeded", { length: 50 }).notNull(),
+  positionsNeeded: int("positionsNeeded").notNull().default(1),
+  positionsFilled: int("positionsFilled").notNull().default(0),
+  isOpen: boolean("isOpen").notNull().default(true),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type Shift = typeof shifts.$inferSelect;
+
+export const shiftAssignments = mysqlTable("shift_assignments", {
+  id: int("id").autoincrement().primaryKey(),
+  shiftId: int("shiftId").notNull(),
+  employeeId: int("employeeId").notNull(),
+  status: varchar("status", { length: 30 }).notNull().default("assigned"), // assigned, claimed, swap_requested, dropped
+  assignedBy: varchar("assignedBy", { length: 200 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type ShiftAssignment = typeof shiftAssignments.$inferSelect;
+
+export const employeeAvailability = mysqlTable("employee_availability", {
+  id: int("id").autoincrement().primaryKey(),
+  employeeId: int("employeeId").notNull(),
+  dayOfWeek: int("dayOfWeek").notNull(), // 0=Sun, 1=Mon, ..., 6=Sat
+  startTime: varchar("startTime", { length: 10 }).notNull(), // "09:00"
+  endTime: varchar("endTime", { length: 10 }).notNull(), // "22:00"
+  isAvailable: boolean("isAvailable").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type EmployeeAvailabilityRow = typeof employeeAvailability.$inferSelect;
+
+export const shiftSwapRequests = mysqlTable("shift_swap_requests", {
+  id: int("id").autoincrement().primaryKey(),
+  shiftAssignmentId: int("shiftAssignmentId").notNull(),
+  requestedById: int("requestedById").notNull(),
+  targetEmployeeId: int("targetEmployeeId"),
+  status: varchar("status", { length: 30 }).notNull().default("pending"), // pending, approved, denied
+  reason: text("reason"),
+  managerNotes: text("managerNotes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type ShiftSwapRequest = typeof shiftSwapRequests.$inferSelect;

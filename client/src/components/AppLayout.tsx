@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Package, DollarSign, BarChart3, ShoppingCart,
   Zap, CheckSquare, History, Calendar, Settings, ChevronRight,
   UtensilsCrossed, Menu, X, TrendingUp, ListOrdered, Wine, BookOpen, GraduationCap,
-  Truck, ClipboardList, Navigation,
+  Truck, ClipboardList, Navigation, Users, ClipboardCheck, Trophy,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,11 @@ function getNavItems(slug: string): NavItem[] {
     items.push({ label: "Driver Portal", href: `/restaurant/${slug}/catering/driver-portal`, icon: Truck });
     items.push({ label: "Operations Map", href: `/restaurant/${slug}/catering/operations-map`, icon: Navigation });
   }
+  // Employees section — available for both restaurants
+  items.push({ label: "Team", href: `/restaurant/${slug}/employees`, icon: Users, section: "Employees" });
+  items.push({ label: "Performance", href: `/restaurant/${slug}/employees/performance`, icon: ClipboardCheck });
+  items.push({ label: "Sales & Rankings", href: `/restaurant/${slug}/employees/sales`, icon: Trophy });
+  items.push({ label: "Schedule", href: `/restaurant/${slug}/employees/schedule`, icon: Calendar });
   return items;
 }
 
@@ -67,6 +72,7 @@ export default function AppLayout({ children }: Props) {
     // Exact match for restaurant root and bar root to avoid over-matching
     if (href === `/restaurant/${activeSlug}`) return location === href;
     if (href === `/restaurant/${activeSlug}/bar`) return location === href;
+    if (href === `/restaurant/${activeSlug}/employees`) return location === href;
     return location.startsWith(href);
   };
 

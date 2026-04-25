@@ -24,6 +24,11 @@ import CateringInventoryPage from "./pages/CateringInventoryPage";
 import PackingListsPage from "./pages/PackingListsPage";
 import DriverPortalPage from "./pages/DriverPortalPage";
 import OperationsMapPage from "./pages/OperationsMapPage";
+import EmployeeListPage from "./pages/EmployeeListPage";
+import PerformanceChecklistPage from "./pages/PerformanceChecklistPage";
+import SalesMetricsPage from "./pages/SalesMetricsPage";
+import ShiftSchedulePage from "./pages/ShiftSchedulePage";
+
 function Router() {
   return (
     <AppLayout>
@@ -48,6 +53,10 @@ function Router() {
         <Route path="/restaurant/:slug/catering/packing-lists" component={PackingListsPage} />
         <Route path="/restaurant/:slug/catering/driver-portal" component={DriverPortalPage} />
         <Route path="/restaurant/:slug/catering/operations-map" component={OperationsMapPage} />
+        <Route path="/restaurant/:restaurant/employees" component={EmployeeListPage} />
+        <Route path="/restaurant/:restaurant/employees/performance" component={PerformanceChecklistPage} />
+        <Route path="/restaurant/:restaurant/employees/sales" component={SalesMetricsPage} />
+        <Route path="/restaurant/:restaurant/employees/schedule" component={ShiftSchedulePage} />
         <Route path="/settings/vendors" component={VendorSettingsPage} />
         <Route path="/404" component={NotFound} />
         <Route component={NotFound} />

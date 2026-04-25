@@ -126,3 +126,45 @@
 - [x] Driver/vehicle location tracking on map
 - [x] Owner oversight dashboard — geographic overview of all active events
 - [x] Add Operations Map to Sangrias Catering sidebar nav
+
+## Employee Management Section (Round 8)
+
+### DB Schema
+- [x] employees table: firstName, lastName, hireDate, role, phone, emergencyContactName, emergencyContactPhone, photoUrl, handbookAgreed, handbookSignedDate, restaurantId
+- [x] employee_credentials table: employeeId, credentialName, expirationDate, type (bar_license, food_handler, custom)
+- [x] evaluation_criteria table: id, name, category, sortOrder, restaurantId (customizable per restaurant)
+- [x] evaluations table: employeeId, evaluatorId, date, totalScore, notes
+- [x] evaluation_scores table: evaluationId, criteriaId, passed (boolean)
+- [x] employee_sales_metrics table: employeeId, shiftDate, totalSales, ticketCount, guestCount, source (toast_csv, manual)
+
+### Server Procedures
+- [x] employees CRUD (list, create, update, delete, getById)
+- [x] credentials CRUD (list, create, update, delete per employee)
+- [x] evaluations CRUD (create evaluation with scores, list history, get detail)
+- [x] evaluation criteria CRUD (list, create, update, delete, reorder)
+- [x] sales metrics (upload Toast CSV, manual entry, list by employee, aggregates)
+- [x] leaderboard (rank by latest evaluation score)
+
+### UI Pages
+- [x] EmployeeListPage — profiles with credential status badges, handbook toggle
+- [x] EmployeeDetailPage — full profile, credentials, evaluation history, sales chart (integrated into EmployeeListPage)
+- [x] PerformanceChecklistPage — 100-point evaluation form with category sections
+- [x] SalesMetricsPage — Toast CSV upload, manual entry, trend charts
+- [x] LeaderboardPage — rankings by performance score, top performer badges (integrated into SalesMetricsPage)
+
+### Navigation & Integration
+- [x] Add Employees nav item to sidebar for BOTH Sangrias and Tipsy Taco
+- [x] Wire all routes in App.tsx
+- [x] Seed 100 default evaluation criteria organized by category
+
+### Shift Scheduling
+- [x] shifts table: restaurantSlug, date, startTime, endTime, roleNeeded, positionsNeeded, positionsFilled, isOpen, notes
+- [x] shift_assignments table: shiftId, employeeId, status (assigned, claimed, swap_requested, dropped)
+- [x] employee_availability table: employeeId, dayOfWeek, startTime, endTime, isAvailable
+- [x] shift_swap_requests table: shiftAssignmentId, requestedById, targetEmployeeId, status, managerNotes
+- [x] Schedule Management page — weekly calendar grid, create/assign shifts
+- [x] Shift assignment — assign employees to shifts with availability conflict detection
+- [x] Availability Management — employees set weekly availability, owner sees all in overview table
+- [x] Conflict detection — warn when scheduling outside availability (⚠️ Unavailable shown in assign dialog)
+- [x] Schedule upload — CSV bulk import of shifts with preview and format documentation
+- [x] tRPC procedures: shifts CRUD, assignments, availability, swap requests

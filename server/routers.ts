@@ -1227,5 +1227,478 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { success: true };
       }),
   }),
+
+  // ─── Employee Management ──────────────────────────────────────
+  employees: router({
+    list: protectedProcedure
+      .input(z.object({ restaurantSlug: z.string() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const { employees } = await import("../drizzle/schema");
+        const { eq, and } = await import("drizzle-orm");
+        return db.select().from(employees).where(and(eq(employees.restaurantSlug, input.restaurantSlug), eq(employees.isActive, true))).orderBy(employees.lastName);
+      }),
+    getById: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return null;
+        const { employees } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const rows = await db.select().from(employees).where(eq(employees.id, input.id));
+        return rows[0] || null;
+      }),
+    create: protectedProcedure
+      .input(z.object({
+        restaurantSlug: z.string(),
+        firstName: z.string(),
+        lastName: z.string(),
+        hireDate: z.string(),
+        role: z.string(),
+        phone: z.string().optional(),
+        emergencyContactName: z.string().optional(),
+        emergencyContactPhone: z.string().optional(),
+        photoUrl: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { employees } = await import("../drizzle/schema");
+        const result = await db.insert(employees).values({ ...input, hireDate: new Date(input.hireDate) });
+        return { id: result[0].insertId };
+      }),
+    update: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        firstName: z.string().optional(),
+        lastName: z.string().optional(),
+        hireDate: z.string().optional(),
+        role: z.string().optional(),
+        phone: z.string().optional(),
+        emergencyContactName: z.string().optional(),
+        emergencyContactPhone: z.string().optional(),
+        photoUrl: z.string().optional(),
+        handbookAgreed: z.boolean().optional(),
+        handbookSignedDate: z.string().optional(),
+        isActive: z.boolean().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { employees } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const { id, hireDate, handbookSignedDate, ...rest } = input;
+        const updates: any = { ...rest };
+        if (hireDate) updates.hireDate = new Date(hireDate);
+        if (handbookSignedDate) updates.handbookSignedDate = new Date(handbookSignedDate);
+        await db.update(employees).set(updates).where(eq(employees.id, id));
+        return { success: true };
+      }),
+    delete: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { employees } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(employees).set({ isActive: false }).where(eq(employees.id, input.id));
+        return { success: true };
+      }),
+
+    // Credentials
+    listCredentials: protectedProcedure
+      .input(z.object({ employeeId: z.number() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const { employeeCredentials } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        return db.select().from(employeeCredentials).where(eq(employeeCredentials.employeeId, input.employeeId));
+      }),
+    createCredential: protectedProcedure
+      .input(z.object({
+        employeeId: z.number(),
+        type: z.string(),
+        credentialName: z.string(),
+        expirationDate: z.string().optional(),
+        issuedDate: z.string().optional(),
+        notes: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { employeeCredentials } = await import("../drizzle/schema");
+        const vals: any = { ...input };
+        if (vals.expirationDate) vals.expirationDate = new Date(vals.expirationDate);
+        if (vals.issuedDate) vals.issuedDate = new Date(vals.issuedDate);
+        const result = await db.insert(employeeCredentials).values(vals);
+        return { id: result[0].insertId };
+      }),
+    deleteCredential: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { employeeCredentials } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.delete(employeeCredentials).where(eq(employeeCredentials.id, input.id));
+        return { success: true };
+      }),
+
+    // Evaluation Criteria
+    listCriteria: protectedProcedure
+      .input(z.object({ restaurantSlug: z.string() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const { evaluationCriteria } = await import("../drizzle/schema");
+        const { eq, and } = await import("drizzle-orm");
+        return db.select().from(evaluationCriteria).where(and(eq(evaluationCriteria.restaurantSlug, input.restaurantSlug), eq(evaluationCriteria.isActive, true))).orderBy(evaluationCriteria.sortOrder);
+      }),
+    createCriteria: protectedProcedure
+      .input(z.object({ restaurantSlug: z.string(), category: z.string(), name: z.string(), sortOrder: z.number().optional() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { evaluationCriteria } = await import("../drizzle/schema");
+        const result = await db.insert(evaluationCriteria).values(input);
+        return { id: result[0].insertId };
+      }),
+    updateCriteria: protectedProcedure
+      .input(z.object({ id: z.number(), name: z.string().optional(), category: z.string().optional(), sortOrder: z.number().optional(), isActive: z.boolean().optional() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { evaluationCriteria } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const { id, ...rest } = input;
+        await db.update(evaluationCriteria).set(rest).where(eq(evaluationCriteria.id, id));
+        return { success: true };
+      }),
+
+    // Evaluations
+    listEvaluations: protectedProcedure
+      .input(z.object({ employeeId: z.number() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const { evaluations } = await import("../drizzle/schema");
+        const { eq, desc } = await import("drizzle-orm");
+        return db.select().from(evaluations).where(eq(evaluations.employeeId, input.employeeId)).orderBy(desc(evaluations.evaluationDate));
+      }),
+    getEvaluation: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return null;
+        const { evaluations, evaluationScores } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const evalRows = await db.select().from(evaluations).where(eq(evaluations.id, input.id));
+        if (!evalRows[0]) return null;
+        const scores = await db.select().from(evaluationScores).where(eq(evaluationScores.evaluationId, input.id));
+        return { ...evalRows[0], scores };
+      }),
+    createEvaluation: protectedProcedure
+      .input(z.object({
+        employeeId: z.number(),
+        evaluatorName: z.string(),
+        evaluationDate: z.string(),
+        notes: z.string().optional(),
+        scores: z.array(z.object({ criteriaId: z.number(), passed: z.boolean() })),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { evaluations, evaluationScores } = await import("../drizzle/schema");
+        const totalScore = input.scores.filter(s => s.passed).length;
+        const result = await db.insert(evaluations).values({
+          employeeId: input.employeeId,
+          evaluatorName: input.evaluatorName,
+          evaluationDate: new Date(input.evaluationDate),
+          totalScore,
+          notes: input.notes,
+        });
+        const evalId = result[0].insertId;
+        if (input.scores.length > 0) {
+          await db.insert(evaluationScores).values(input.scores.map(s => ({ evaluationId: evalId, criteriaId: s.criteriaId, passed: s.passed })));
+        }
+        return { id: evalId, totalScore };
+      }),
+
+    // Sales Metrics
+    listSalesMetrics: protectedProcedure
+      .input(z.object({ employeeId: z.number() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const { employeeSalesMetrics } = await import("../drizzle/schema");
+        const { eq, desc } = await import("drizzle-orm");
+        return db.select().from(employeeSalesMetrics).where(eq(employeeSalesMetrics.employeeId, input.employeeId)).orderBy(desc(employeeSalesMetrics.shiftDate));
+      }),
+    addSalesMetric: protectedProcedure
+      .input(z.object({
+        employeeId: z.number(),
+        shiftDate: z.string(),
+        totalSales: z.number(),
+        ticketCount: z.number(),
+        guestCount: z.number(),
+        source: z.string().optional(),
+        notes: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { employeeSalesMetrics } = await import("../drizzle/schema");
+        await db.insert(employeeSalesMetrics).values({ ...input, shiftDate: new Date(input.shiftDate), totalSales: String(input.totalSales) });
+        return { success: true };
+      }),
+    bulkAddSalesMetrics: protectedProcedure
+      .input(z.object({
+        metrics: z.array(z.object({
+          employeeId: z.number(),
+          shiftDate: z.string(),
+          totalSales: z.number(),
+          ticketCount: z.number(),
+          guestCount: z.number(),
+          source: z.string().optional(),
+        })),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { employeeSalesMetrics } = await import("../drizzle/schema");
+        if (input.metrics.length > 0) {
+          await db.insert(employeeSalesMetrics).values(input.metrics.map(m => ({ ...m, shiftDate: new Date(m.shiftDate), totalSales: String(m.totalSales) })));
+        }
+        return { count: input.metrics.length };
+      }),
+
+    // Leaderboard
+    leaderboard: protectedProcedure
+      .input(z.object({ restaurantSlug: z.string() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const { employees, evaluations } = await import("../drizzle/schema");
+        const { eq, and, desc } = await import("drizzle-orm");
+        const emps = await db.select().from(employees).where(and(eq(employees.restaurantSlug, input.restaurantSlug), eq(employees.isActive, true)));
+        const results = [];
+        for (const emp of emps) {
+          const evals = await db.select().from(evaluations).where(eq(evaluations.employeeId, emp.id)).orderBy(desc(evaluations.evaluationDate));
+          results.push({ employee: emp, latestScore: evals[0]?.totalScore ?? null, evaluationCount: evals.length, latestDate: evals[0]?.evaluationDate ?? null });
+        }
+        return results.sort((a, b) => (b.latestScore ?? -1) - (a.latestScore ?? -1));
+      }),
+
+    // ─── Shifts ─────────────────────────────────────────────────
+    listShifts: protectedProcedure
+      .input(z.object({ restaurantSlug: z.string(), weekStart: z.string(), weekEnd: z.string() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const { shifts, shiftAssignments, employees } = await import("../drizzle/schema");
+        const { eq, and, gte, lte } = await import("drizzle-orm");
+        const shiftRows = await db.select().from(shifts).where(and(eq(shifts.restaurantSlug, input.restaurantSlug), gte(shifts.shiftDate, new Date(input.weekStart)), lte(shifts.shiftDate, new Date(input.weekEnd)))).orderBy(shifts.shiftDate);
+        const result = [];
+        for (const s of shiftRows) {
+          const assigns = await db.select().from(shiftAssignments).where(eq(shiftAssignments.shiftId, s.id));
+          const assignsWithNames = [];
+          for (const a of assigns) {
+            const empRows = await db.select().from(employees).where(eq(employees.id, a.employeeId));
+            assignsWithNames.push({ ...a, employeeName: empRows[0] ? `${empRows[0].firstName} ${empRows[0].lastName}` : "Unknown" });
+          }
+          result.push({ ...s, assignments: assignsWithNames });
+        }
+        return result;
+      }),
+    createShift: protectedProcedure
+      .input(z.object({
+        restaurantSlug: z.string(),
+        shiftDate: z.string(),
+        startTime: z.string(),
+        endTime: z.string(),
+        roleNeeded: z.string(),
+        positionsNeeded: z.number().optional(),
+        isOpen: z.boolean().optional(),
+        notes: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { shifts } = await import("../drizzle/schema");
+        const result = await db.insert(shifts).values({ ...input, shiftDate: new Date(input.shiftDate) });
+        return { id: result[0].insertId };
+      }),
+    updateShift: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        startTime: z.string().optional(),
+        endTime: z.string().optional(),
+        roleNeeded: z.string().optional(),
+        positionsNeeded: z.number().optional(),
+        isOpen: z.boolean().optional(),
+        notes: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { shifts } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const { id, ...rest } = input;
+        await db.update(shifts).set(rest).where(eq(shifts.id, id));
+        return { success: true };
+      }),
+    deleteShift: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { shifts, shiftAssignments } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.delete(shiftAssignments).where(eq(shiftAssignments.shiftId, input.id));
+        await db.delete(shifts).where(eq(shifts.id, input.id));
+        return { success: true };
+      }),
+    assignShift: protectedProcedure
+      .input(z.object({ shiftId: z.number(), employeeId: z.number(), assignedBy: z.string().optional() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { shiftAssignments, shifts } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.insert(shiftAssignments).values({ ...input, status: "assigned" });
+        const shiftRows = await db.select().from(shifts).where(eq(shifts.id, input.shiftId));
+        if (shiftRows[0]) {
+          const newFilled = (shiftRows[0].positionsFilled || 0) + 1;
+          await db.update(shifts).set({ positionsFilled: newFilled, isOpen: newFilled < shiftRows[0].positionsNeeded }).where(eq(shifts.id, input.shiftId));
+        }
+        return { success: true };
+      }),
+    claimShift: protectedProcedure
+      .input(z.object({ shiftId: z.number(), employeeId: z.number() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { shiftAssignments, shifts } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.insert(shiftAssignments).values({ ...input, status: "claimed" });
+        const shiftRows = await db.select().from(shifts).where(eq(shifts.id, input.shiftId));
+        if (shiftRows[0]) {
+          const newFilled = (shiftRows[0].positionsFilled || 0) + 1;
+          await db.update(shifts).set({ positionsFilled: newFilled, isOpen: newFilled < shiftRows[0].positionsNeeded }).where(eq(shifts.id, input.shiftId));
+        }
+        return { success: true };
+      }),
+    removeAssignment: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { shiftAssignments, shifts } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const assignRows = await db.select().from(shiftAssignments).where(eq(shiftAssignments.id, input.id));
+        if (assignRows[0]) {
+          await db.delete(shiftAssignments).where(eq(shiftAssignments.id, input.id));
+          const shiftRows = await db.select().from(shifts).where(eq(shifts.id, assignRows[0].shiftId));
+          if (shiftRows[0]) {
+            const newFilled = Math.max(0, (shiftRows[0].positionsFilled || 0) - 1);
+            await db.update(shifts).set({ positionsFilled: newFilled, isOpen: true }).where(eq(shifts.id, assignRows[0].shiftId));
+          }
+        }
+        return { success: true };
+      }),
+
+    // Availability
+    listAvailability: protectedProcedure
+      .input(z.object({ employeeId: z.number() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const { employeeAvailability } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        return db.select().from(employeeAvailability).where(eq(employeeAvailability.employeeId, input.employeeId)).orderBy(employeeAvailability.dayOfWeek);
+      }),
+    setAvailability: protectedProcedure
+      .input(z.object({
+        employeeId: z.number(),
+        availability: z.array(z.object({ dayOfWeek: z.number(), startTime: z.string(), endTime: z.string(), isAvailable: z.boolean() })),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { employeeAvailability } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.delete(employeeAvailability).where(eq(employeeAvailability.employeeId, input.employeeId));
+        if (input.availability.length > 0) {
+          await db.insert(employeeAvailability).values(input.availability.map(a => ({ ...a, employeeId: input.employeeId })));
+        }
+        return { success: true };
+      }),
+    allAvailability: protectedProcedure
+      .input(z.object({ restaurantSlug: z.string() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const { employees, employeeAvailability } = await import("../drizzle/schema");
+        const { eq, and } = await import("drizzle-orm");
+        const emps = await db.select().from(employees).where(and(eq(employees.restaurantSlug, input.restaurantSlug), eq(employees.isActive, true)));
+        const result = [];
+        for (const emp of emps) {
+          const avail = await db.select().from(employeeAvailability).where(eq(employeeAvailability.employeeId, emp.id));
+          result.push({ employee: emp, availability: avail });
+        }
+        return result;
+      }),
+
+    // Swap Requests
+    requestSwap: protectedProcedure
+      .input(z.object({ shiftAssignmentId: z.number(), requestedById: z.number(), targetEmployeeId: z.number().optional(), reason: z.string().optional() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { shiftSwapRequests, shiftAssignments } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.insert(shiftSwapRequests).values(input);
+        await db.update(shiftAssignments).set({ status: "swap_requested" }).where(eq(shiftAssignments.id, input.shiftAssignmentId));
+        return { success: true };
+      }),
+    listSwapRequests: protectedProcedure
+      .input(z.object({ restaurantSlug: z.string() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const { shiftSwapRequests, shiftAssignments, shifts, employees } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const swaps = await db.select().from(shiftSwapRequests).where(eq(shiftSwapRequests.status, "pending"));
+        const result = [];
+        for (const swap of swaps) {
+          const assignRows = await db.select().from(shiftAssignments).where(eq(shiftAssignments.id, swap.shiftAssignmentId));
+          if (!assignRows[0]) continue;
+          const shiftRows = await db.select().from(shifts).where(eq(shifts.id, assignRows[0].shiftId));
+          if (!shiftRows[0] || shiftRows[0].restaurantSlug !== input.restaurantSlug) continue;
+          const reqBy = await db.select().from(employees).where(eq(employees.id, swap.requestedById));
+          result.push({ ...swap, shift: shiftRows[0], requestedBy: reqBy[0] });
+        }
+        return result;
+      }),
+    resolveSwap: protectedProcedure
+      .input(z.object({ id: z.number(), status: z.string(), managerNotes: z.string().optional() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { shiftSwapRequests, shiftAssignments } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const swapRows = await db.select().from(shiftSwapRequests).where(eq(shiftSwapRequests.id, input.id));
+        if (!swapRows[0]) throw new Error("Swap not found");
+        await db.update(shiftSwapRequests).set({ status: input.status, managerNotes: input.managerNotes }).where(eq(shiftSwapRequests.id, input.id));
+        if (input.status === "approved") {
+          await db.update(shiftAssignments).set({ status: "dropped" }).where(eq(shiftAssignments.id, swapRows[0].shiftAssignmentId));
+        } else {
+          await db.update(shiftAssignments).set({ status: "assigned" }).where(eq(shiftAssignments.id, swapRows[0].shiftAssignmentId));
+        }
+        return { success: true };
+      }),
+  }),
 });
 export type AppRouter = typeof appRouter;
