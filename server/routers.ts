@@ -1,8 +1,10 @@
 import { z } from "zod";
-import { COOKIE_NAME } from "@shared/const";
+import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
+import { publicProcedure, protectedProcedure, adminProcedure, router } from "./_core/trpc";
+import { loginWithPassword, createAccount, listAccounts, updateAccountPassword, setAccountActive } from "./customAuth";
+import { TRPCError } from "@trpc/server";
 import { invokeLLM } from "./_core/llm";
 import { storagePut } from "./storage";
 import {
@@ -38,12 +40,85 @@ export const appRouter = router({
   system: systemRouter,
 
   auth: router({
-    me: publicProcedure.query((opts) => opts.ctx.user),
+    me: publicProcedure.query((opts) => {
+      const user = opts.ctx.user;
+      if (!user) return null;
+      return {
+        id: user.id,
+        openId: user.openId,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        restaurantSlug: (user as any).restaurantSlug ?? null,
+        employeeId: (user as any).employeeId ?? null,
+      };
+    }),
+    login: publicProcedure
+      .input(z.object({ username: z.string().min(1), password: z.string().min(1) }))
+      .mutation(async ({ input, ctx }) => {
+        try {
+          const { account, user, sessionToken } = await loginWithPassword(input.username, input.password);
+          const cookieOptions = getSessionCookieOptions(ctx.req);
+          ctx.res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
+          return {
+            success: true,
+            user: {
+              id: user.id,
+              name: user.name,
+              role: user.role,
+              restaurantSlug: (user as any).restaurantSlug ?? null,
+              employeeId: (user as any).employeeId ?? null,
+            },
+          };
+        } catch (e: any) {
+          throw new TRPCError({ code: "UNAUTHORIZED", message: e.message || "Login failed" });
+        }
+      }),
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
       return { success: true } as const;
     }),
+    // Account management (owner only)
+    listAccounts: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Owner access required" });
+      }
+      return listAccounts();
+    }),
+    createAccount: protectedProcedure
+      .input(z.object({
+        username: z.string().min(1),
+        password: z.string().min(4),
+        role: z.enum(["owner", "manager", "employee"]),
+        displayName: z.string().min(1),
+        restaurantSlug: z.string().nullable().optional(),
+        employeeId: z.number().nullable().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Owner access required" });
+        }
+        return createAccount(input);
+      }),
+    updatePassword: protectedProcedure
+      .input(z.object({ username: z.string(), newPassword: z.string().min(4) }))
+      .mutation(async ({ input, ctx }) => {
+        if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Owner access required" });
+        }
+        await updateAccountPassword(input.username, input.newPassword);
+        return { success: true };
+      }),
+    toggleAccount: protectedProcedure
+      .input(z.object({ username: z.string(), isActive: z.boolean() }))
+      .mutation(async ({ input, ctx }) => {
+        if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Owner access required" });
+        }
+        await setAccountActive(input.username, input.isActive);
+        return { success: true };
+      }),
   }),
 
   // ─── Seed ──────────────────────────────────────────────────────────────────

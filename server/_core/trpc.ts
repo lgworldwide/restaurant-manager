@@ -31,10 +31,27 @@ export const adminProcedure = t.procedure.use(
   t.middleware(async opts => {
     const { ctx, next } = opts;
 
-    if (!ctx.user || ctx.user.role !== 'admin') {
+    if (!ctx.user || (ctx.user.role !== 'admin' && ctx.user.role !== 'owner')) {
       throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
     }
 
+    return next({
+      ctx: {
+        ...ctx,
+        user: ctx.user,
+      },
+    });
+  }),
+);
+
+// Manager-level: owner, admin, or manager
+export const managerProcedure = t.procedure.use(
+  t.middleware(async opts => {
+    const { ctx, next } = opts;
+    const role = ctx.user?.role;
+    if (!ctx.user || (role !== 'admin' && role !== 'owner' && role !== 'manager')) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Manager access required" });
+    }
     return next({
       ctx: {
         ...ctx,

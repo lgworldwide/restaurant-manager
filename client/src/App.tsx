@@ -1,10 +1,11 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import { Route, Switch } from "wouter";
+import { Route, Switch, Redirect } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import AppLayout from "./components/AppLayout";
+import LoginPage from "./pages/LoginPage";
 import Dashboard from "./pages/Dashboard";
 import ItemsPage from "./pages/ItemsPage";
 import PriceEntryPage from "./pages/PriceEntryPage";
@@ -28,8 +29,21 @@ import EmployeeListPage from "./pages/EmployeeListPage";
 import PerformanceChecklistPage from "./pages/PerformanceChecklistPage";
 import SalesMetricsPage from "./pages/SalesMetricsPage";
 import ShiftSchedulePage from "./pages/ShiftSchedulePage";
+import AccountManagementPage from "./pages/AccountManagementPage";
+import MyProfilePage from "./pages/MyProfilePage";
+import { trpc } from "@/lib/trpc";
+import { Loader2 } from "lucide-react";
 
-function Router() {
+function FullPageLoader() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
+
+/** Owner/Manager routes — full access to restaurant management */
+function OwnerManagerRoutes() {
   return (
     <AppLayout>
       <Switch>
@@ -58,11 +72,53 @@ function Router() {
         <Route path="/restaurant/:restaurant/employees/sales" component={SalesMetricsPage} />
         <Route path="/restaurant/:restaurant/employees/schedule" component={ShiftSchedulePage} />
         <Route path="/settings/vendors" component={VendorSettingsPage} />
+        <Route path="/settings/accounts" component={AccountManagementPage} />
         <Route path="/404" component={NotFound} />
         <Route component={NotFound} />
       </Switch>
     </AppLayout>
   );
+}
+
+/** Employee routes — limited to own profile, schedule, and evaluations */
+function EmployeeRoutes() {
+  return (
+    <AppLayout>
+      <Switch>
+        <Route path="/" component={MyProfilePage} />
+        <Route path="/my-profile" component={MyProfilePage} />
+        <Route path="/restaurant/:restaurant/employees/schedule" component={ShiftSchedulePage} />
+        <Route path="/restaurant/:restaurant/employees/performance" component={PerformanceChecklistPage} />
+        <Route path="/404" component={NotFound} />
+        <Route>{() => <Redirect to="/" />}</Route>
+      </Switch>
+    </AppLayout>
+  );
+}
+
+function AuthenticatedApp() {
+  const { data: user, isLoading } = trpc.auth.me.useQuery(undefined, {
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  if (isLoading) return <FullPageLoader />;
+  if (!user) return <LoginPage />;
+
+  const role = user.role;
+
+  // Owner, admin, and manager get full access
+  if (role === "owner" || role === "admin" || role === "manager") {
+    return <OwnerManagerRoutes />;
+  }
+
+  // Employee gets limited access
+  if (role === "employee") {
+    return <EmployeeRoutes />;
+  }
+
+  // Default: treat as owner (for users logged in via Manus OAuth with "user" role)
+  return <OwnerManagerRoutes />;
 }
 
 function App() {
@@ -71,7 +127,7 @@ function App() {
       <ThemeProvider defaultTheme="light">
         <TooltipProvider>
           <Toaster richColors position="top-right" />
-          <Router />
+          <AuthenticatedApp />
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>

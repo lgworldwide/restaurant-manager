@@ -186,3 +186,42 @@
 - [x] Auto-close sidebar when a nav link is clicked on mobile (useEffect on location)
 - [x] Ensure EMPLOYEES section items don't break layout
 - [x] Refactored AppLayout: NavList extracted as standalone component (no inline function re-creation)
+
+## Custom Login & Role-Based Access Control (Round 9)
+
+### DB Schema
+- [x] user_accounts table: id, username, passwordHash, role (owner/manager/employee), employeeId (nullable FK), restaurantSlug (nullable), displayName, isActive, createdAt
+- [x] Migration applied to MySQL/TiDB
+
+### Server Auth
+- [x] Password hashing with bcrypt
+- [x] Custom login procedure (username + password → session cookie)
+- [x] Custom logout procedure (clear session)
+- [x] Session/me procedure (return current user from session)
+- [x] Role-based middleware: adminProcedure (owner), managerProcedure (owner+manager)
+
+### Login UI
+- [x] Custom login page with username/password form
+- [x] Session context/hook (useAuth wraps custom auth)
+- [x] Redirect to login if not authenticated
+- [x] Show user role badge in sidebar header
+
+### Role-Based Navigation
+- [x] Owner: full sidebar (all restaurants, all sections, User Accounts page)
+- [x] Manager: sidebar for assigned restaurant only (orders, inventory, employees, catering)
+- [x] Employee: minimal sidebar (My Profile, My Schedule, My Evaluations)
+- [x] Hide inaccessible sections per role
+
+### Role-Based API Guards
+- [x] Gate admin/management procedures behind adminProcedure (owner role)
+- [x] managerProcedure allows owner + manager roles
+- [x] Employee self-service page with own profile, schedule, evaluations
+
+### Seed Accounts
+- [x] Owner: username "sarah", password "sangrias2026"
+- [x] Manager: username "manager", password "manager2026"
+- [x] Employee: username "employee", password "employee2026"
+
+### Deploy
+- [x] Save checkpoint
+- [x] Deploy to production

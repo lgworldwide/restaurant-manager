@@ -5,11 +5,14 @@ import {
   Calendar, Settings, ChevronRight,
   UtensilsCrossed, Menu, X, TrendingUp, ListOrdered, Wine, BookOpen, GraduationCap,
   Truck, ClipboardList, Navigation, Users, ClipboardCheck, Trophy,
+  LogOut, User, KeyRound, Shield,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
 import { RESTAURANTS, type RestaurantSlug } from "@/lib/constants";
+import { trpc } from "@/lib/trpc";
 
 interface NavItem {
   label: string;
@@ -19,7 +22,19 @@ interface NavItem {
   section?: string;
 }
 
-function getNavItems(slug: string): NavItem[] {
+type UserRole = "owner" | "admin" | "manager" | "employee" | "user";
+
+function getNavItems(slug: string, role: UserRole): NavItem[] {
+  // Employee: minimal nav
+  if (role === "employee") {
+    return [
+      { label: "My Profile", href: "/my-profile", icon: User },
+      { label: "My Schedule", href: `/restaurant/${slug}/employees/schedule`, icon: Calendar, section: "Employee" },
+      { label: "My Evaluations", href: `/restaurant/${slug}/employees/performance`, icon: ClipboardCheck },
+    ];
+  }
+
+  // Owner/Admin/Manager: full nav
   const items: NavItem[] = [
     { label: "Dashboard", href: `/restaurant/${slug}`, icon: LayoutDashboard },
     { label: "Item List", href: `/restaurant/${slug}/items`, icon: Package },
@@ -49,9 +64,16 @@ function getNavItems(slug: string): NavItem[] {
   return items;
 }
 
-const globalNavItems: NavItem[] = [
-  { label: "Vendor Settings", href: "/settings/vendors", icon: Settings },
-];
+function getGlobalNavItems(role: UserRole): NavItem[] {
+  const items: NavItem[] = [];
+  if (role === "owner" || role === "admin") {
+    items.push({ label: "Vendor Settings", href: "/settings/vendors", icon: Settings });
+    items.push({ label: "User Accounts", href: "/settings/accounts", icon: KeyRound });
+  } else if (role === "manager") {
+    items.push({ label: "Vendor Settings", href: "/settings/vendors", icon: Settings });
+  }
+  return items;
+}
 
 interface Props {
   children: React.ReactNode;
@@ -60,15 +82,16 @@ interface Props {
 // Shared nav list — used inside both desktop and mobile sidebars
 function NavList({
   navItems,
+  globalItems,
   isActive,
   onNavigate,
 }: {
   navItems: NavItem[];
+  globalItems: NavItem[];
   isActive: (href: string) => boolean;
   onNavigate?: () => void;
 }) {
   return (
-    // overflow-y-auto + min-h-0 makes this div scroll independently within a flex column
     <div className="flex-1 overflow-y-auto overscroll-contain min-h-0 px-3 py-3">
       <div className="space-y-0.5">
         {navItems.map((item) => (
@@ -95,35 +118,69 @@ function NavList({
         ))}
       </div>
 
-      <Separator className="my-3 bg-sidebar-border" />
+      {globalItems.length > 0 && (
+        <>
+          <Separator className="my-3 bg-sidebar-border" />
+          <div className="space-y-0.5">
+            {globalItems.map((item) => (
+              <Link key={item.href} href={item.href} onClick={onNavigate}>
+                <div
+                  className={cn(
+                    "flex items-center gap-2.5 px-3 py-2.5 rounded-md text-sm transition-colors cursor-pointer",
+                    isActive(item.href)
+                      ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                      : "text-sidebar-foreground/60 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                  )}
+                >
+                  <item.icon className="w-4 h-4 flex-shrink-0" />
+                  {item.label}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
 
-      <div className="space-y-0.5">
-        {globalNavItems.map((item) => (
-          <Link key={item.href} href={item.href} onClick={onNavigate}>
-            <div
-              className={cn(
-                "flex items-center gap-2.5 px-3 py-2.5 rounded-md text-sm transition-colors cursor-pointer",
-                isActive(item.href)
-                  ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-                  : "text-sidebar-foreground/60 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-              )}
-            >
-              <item.icon className="w-4 h-4 flex-shrink-0" />
-              {item.label}
-            </div>
-          </Link>
-        ))}
-      </div>
-
-      {/* Spacer so last item isn't flush against the bottom edge */}
       <div className="h-4" />
     </div>
   );
 }
 
+const ROLE_COLORS: Record<string, string> = {
+  owner: "bg-amber-100 text-amber-800",
+  admin: "bg-red-100 text-red-800",
+  manager: "bg-blue-100 text-blue-800",
+  employee: "bg-green-100 text-green-800",
+  user: "bg-gray-100 text-gray-800",
+};
+
 export default function AppLayout({ children }: Props) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const { data: user } = trpc.auth.me.useQuery(undefined, {
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const utils = trpc.useUtils();
+
+  const userRole: UserRole = (user?.role as UserRole) ?? "user";
+  const userName = user?.name || "User";
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/trpc/auth.logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({}),
+      });
+    } catch {
+      // ignore network errors
+    }
+    // Hard reload to fully clear React state and show login page
+    window.location.href = "/";
+  };
 
   // Auto-close sidebar on route change
   useEffect(() => {
@@ -141,15 +198,24 @@ export default function AppLayout({ children }: Props) {
   }, [sidebarOpen]);
 
   const match = location.match(/^\/restaurant\/([^/]+)/);
-  const activeSlug: RestaurantSlug = (match?.[1] as RestaurantSlug) ?? "sangrias";
-  const navItems = getNavItems(activeSlug);
+  // For managers assigned to a specific restaurant, default to that restaurant
+  const defaultSlug: RestaurantSlug = (user?.restaurantSlug as RestaurantSlug) || "sangrias";
+  const activeSlug: RestaurantSlug = (match?.[1] as RestaurantSlug) ?? defaultSlug;
+  const navItems = getNavItems(activeSlug, userRole);
+  const globalItems = getGlobalNavItems(userRole);
 
   const isActive = (href: string) => {
+    if (href === "/" || href === "/my-profile") return location === href;
     if (href === `/restaurant/${activeSlug}`) return location === href;
     if (href === `/restaurant/${activeSlug}/bar`) return location === href;
     if (href === `/restaurant/${activeSlug}/employees`) return location === href;
     return location.startsWith(href);
   };
+
+  // For managers: only show their assigned restaurant
+  const visibleRestaurants = (userRole === "manager" && user?.restaurantSlug)
+    ? RESTAURANTS.filter(r => r.slug === user.restaurantSlug)
+    : RESTAURANTS;
 
   // Reusable logo block
   const Logo = () => (
@@ -164,34 +230,61 @@ export default function AppLayout({ children }: Props) {
     </div>
   );
 
-  // Reusable restaurant switcher
-  const RestaurantSwitcher = ({ onNavigate }: { onNavigate?: () => void }) => (
-    <div className="px-3 py-3 border-b border-sidebar-border flex-shrink-0">
-      <div className="text-xs font-semibold text-sidebar-foreground/40 uppercase tracking-wider mb-2 px-1 select-none">
-        Restaurant
+  // User info block
+  const UserInfo = ({ compact }: { compact?: boolean }) => (
+    <div className={cn("flex items-center gap-2", compact ? "px-3 py-2" : "px-4 py-3")}>
+      <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+        <User className="w-3.5 h-3.5 text-muted-foreground" />
       </div>
-      <div className="space-y-1">
-        {RESTAURANTS.map((r) => (
-          <Link key={r.slug} href={`/restaurant/${r.slug}`} onClick={onNavigate}>
-            <div
-              className={cn(
-                "flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer",
-                activeSlug === r.slug
-                  ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              )}
-            >
-              <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: r.color }} />
-              {r.name}
-              {activeSlug === r.slug && (
-                <ChevronRight className="w-3.5 h-3.5 ml-auto opacity-60" />
-              )}
-            </div>
-          </Link>
-        ))}
+      <div className="flex-1 min-w-0">
+        <div className="text-xs font-semibold text-sidebar-foreground truncate">{userName}</div>
+        <Badge className={cn("text-[10px] px-1.5 py-0 h-4 font-medium capitalize", ROLE_COLORS[userRole] || ROLE_COLORS.user)}>
+          {userRole}
+        </Badge>
       </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="text-sidebar-foreground/40 hover:text-sidebar-foreground h-7 w-7 flex-shrink-0"
+        onClick={handleLogout}
+        title="Sign out"
+      >
+        <LogOut className="w-3.5 h-3.5" />
+      </Button>
     </div>
   );
+
+  // Reusable restaurant switcher (hidden for employees)
+  const RestaurantSwitcher = ({ onNavigate }: { onNavigate?: () => void }) => {
+    if (userRole === "employee") return null;
+    return (
+      <div className="px-3 py-3 border-b border-sidebar-border flex-shrink-0">
+        <div className="text-xs font-semibold text-sidebar-foreground/40 uppercase tracking-wider mb-2 px-1 select-none">
+          Restaurant
+        </div>
+        <div className="space-y-1">
+          {visibleRestaurants.map((r) => (
+            <Link key={r.slug} href={`/restaurant/${r.slug}`} onClick={onNavigate}>
+              <div
+                className={cn(
+                  "flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer",
+                  activeSlug === r.slug
+                    ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                    : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                )}
+              >
+                <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: r.color }} />
+                {r.name}
+                {activeSlug === r.slug && (
+                  <ChevronRight className="w-3.5 h-3.5 ml-auto opacity-60" />
+                )}
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -203,9 +296,9 @@ export default function AppLayout({ children }: Props) {
           <Logo />
         </div>
         <RestaurantSwitcher />
-        <NavList navItems={navItems} isActive={isActive} />
-        <div className="px-4 py-3 border-t border-sidebar-border flex-shrink-0">
-          <div className="text-xs text-sidebar-foreground/30">Sangrias & Tipsy Taco</div>
+        <NavList navItems={navItems} globalItems={globalItems} isActive={isActive} />
+        <div className="border-t border-sidebar-border flex-shrink-0">
+          <UserInfo />
         </div>
       </aside>
 
@@ -217,21 +310,14 @@ export default function AppLayout({ children }: Props) {
           role="dialog"
           aria-label="Navigation menu"
         >
-          {/* Backdrop — tap to close */}
           <div
             className="absolute inset-0 bg-black/60"
             onClick={() => setSidebarOpen(false)}
           />
-
-          {/* Sidebar panel
-              - position: fixed so it's always full viewport height
-              - flex flex-col so children can use flex-1 / min-h-0
-              - height: 100dvh accounts for iOS Safari address bar */}
           <aside
             className="absolute left-0 top-0 w-72 max-w-[85vw] bg-sidebar flex flex-col z-10"
             style={{ height: "100dvh" }}
           >
-            {/* Header row */}
             <div className="flex items-center justify-between px-4 py-4 border-b border-sidebar-border flex-shrink-0">
               <Logo />
               <Button
@@ -245,19 +331,17 @@ export default function AppLayout({ children }: Props) {
               </Button>
             </div>
 
-            {/* Restaurant switcher — fixed, not scrollable */}
             <RestaurantSwitcher onNavigate={() => setSidebarOpen(false)} />
 
-            {/* Nav list — scrollable, fills remaining height */}
             <NavList
               navItems={navItems}
+              globalItems={globalItems}
               isActive={isActive}
               onNavigate={() => setSidebarOpen(false)}
             />
 
-            {/* Footer */}
-            <div className="px-4 py-3 border-t border-sidebar-border flex-shrink-0">
-              <div className="text-xs text-sidebar-foreground/30">Sangrias & Tipsy Taco</div>
+            <div className="border-t border-sidebar-border flex-shrink-0">
+              <UserInfo />
             </div>
           </aside>
         </div>
@@ -275,10 +359,13 @@ export default function AppLayout({ children }: Props) {
           >
             <Menu className="w-5 h-5" />
           </Button>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-1">
             <UtensilsCrossed className="w-4 h-4 text-primary" />
             <span className="font-semibold text-sm">Order Manager</span>
           </div>
+          <Badge className={cn("text-[10px] px-1.5 py-0 h-4 font-medium capitalize", ROLE_COLORS[userRole] || ROLE_COLORS.user)}>
+            {userRole}
+          </Badge>
         </header>
 
         {/* Page content */}

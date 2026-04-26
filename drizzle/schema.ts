@@ -17,14 +17,15 @@ export const users = mysqlTable("users", {
   name: text("name"),
   email: varchar("email", { length: 320 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
+  role: mysqlEnum("role", ["user", "admin", "owner", "manager", "employee"]).default("user").notNull(),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }),
+  employeeId: int("employeeId"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
 });
-
 export type User = typeof users.$inferSelect;
-export type InsertUser = typeof users.$inferInsert;
+export type InsertUser = typeof users.$inferInsert;;
 
 // ─── Restaurants ──────────────────────────────────────────────────────────────
 export const restaurants = mysqlTable("restaurants", {
@@ -540,3 +541,19 @@ export const employeeHealthSafety = mysqlTable("employee_health_safety", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 export type EmployeeHealthSafety = typeof employeeHealthSafety.$inferSelect;
+
+
+// ─── User Accounts (Custom Login & RBAC) ──────────────────────────────────────
+export const userAccounts = mysqlTable("user_accounts", {
+  id: int("id").autoincrement().primaryKey(),
+  username: varchar("username", { length: 100 }).notNull().unique(),
+  passwordHash: varchar("passwordHash", { length: 255 }).notNull(),
+  role: varchar("role", { length: 20 }).notNull().default("employee"), // owner | manager | employee
+  employeeId: int("employeeId"), // nullable FK to employees table (for manager/employee roles)
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }), // nullable — which restaurant they belong to (null = all for owner)
+  displayName: varchar("displayName", { length: 200 }).notNull(),
+  isActive: boolean("isActive").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type UserAccount = typeof userAccounts.$inferSelect;
