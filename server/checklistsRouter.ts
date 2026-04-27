@@ -79,7 +79,16 @@ export const checklistsRouter = router({
       restaurantSlug: z.string(),
       completedByName: z.string(),
       shiftType: z.string(),
-      taskResults: z.array(z.object({ taskId: z.string(), completed: z.boolean(), tempValue: z.string().optional(), note: z.string().optional() })),
+      taskResults: z.array(z.object({
+        taskId: z.string(),
+        completed: z.boolean(),
+        tempValue: z.string().optional(),
+        note: z.string().optional(),
+        // Per-task employee attribution
+        completedByUserId: z.number().nullable().optional(),
+        completedByName: z.string().optional(),
+        completedAt: z.string().optional(), // ISO timestamp
+      })),
       notes: z.string().optional(),
     }))
     .mutation(async ({ input, ctx }) => {

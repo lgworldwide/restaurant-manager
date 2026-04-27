@@ -428,3 +428,13 @@
 - [x] Date filter: this week, this month, next 3 months, all upcoming, past events
 - [x] Color-coded pins by pipeline stage (inquiry=blue, planning=cyan, event_day=green, etc.)
 - [x] Save checkpoint and deploy
+
+## Checklist Per-Task Employee Tracking
+
+- [x] Update taskResults JSON schema to include completedBy (userId), completedByName, completedAt per task item
+- [x] Update checklistsRouter.ts: recordCompletion procedure to accept per-task employee data
+- [x] Update checklistsRouter.ts: getHistory procedure to return per-task employee data
+- [x] Update ChecklistsPage UI: when checking off a task, record current user name + timestamp
+- [x] Update ChecklistsPage completion view: show employee name + timestamp next to each completed task
+- [x] Update ChecklistsPage history/dashboard: Sarah can expand a completion and see per-task attribution
+- [x] Save checkpoint and deploy
