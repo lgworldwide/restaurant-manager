@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { router, managerProcedure, protectedProcedure } from "./_core/trpc";
+import { invokeLLM } from "./_core/llm";
 import { getDb } from "./db";
 import { weddings, weddingStaffAssignments, weddingFiles } from "../drizzle/schema";
 import { eq, and, desc, gte, lte, sql } from "drizzle-orm";
@@ -177,6 +178,70 @@ export const weddingsRouter = router({
       const db = (await getDb())!;
       await db.delete(weddingFiles).where(eq(weddingFiles.id, input.id));
       return { success: true };
+    }),
+
+  // Google Calendar / ICS event parser with AI packing list generation
+  parseCalendarEvent: managerProcedure
+    .input(z.object({
+      eventText: z.string().min(1).max(20000),
+      restaurantSlug: z.string(),
+    }))
+    .mutation(async ({ input }) => {
+      const prompt = `You are a catering event coordinator assistant. Parse the following Google Calendar event or ICS text and extract all relevant wedding/catering details. Then generate two detailed packing lists.
+
+Event text:
+---
+${input.eventText}
+---
+
+Extract all available information and generate comprehensive packing lists appropriate for a catering event at a restaurant (${input.restaurantSlug === 'sangrias' ? 'Sangrias' : 'Tipsy Taco'}).
+
+For the kitchen packing list, include: food items, cooking equipment, serving equipment, condiments, garnishes, disposables, and anything needed for food preparation and service.
+For the driver packing list, include: transport containers, ice/coolers, serving tables, linens, decorations, signage, payment equipment, and logistics items.
+
+Return ONLY valid JSON matching the schema exactly.`;
+
+      const result = await invokeLLM({
+        messages: [
+          { role: "system", content: "You are a helpful catering coordinator. Always respond with valid JSON only." },
+          { role: "user", content: prompt },
+        ],
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "calendar_event_extraction",
+            strict: true,
+            schema: {
+              type: "object",
+              properties: {
+                brideName: { type: "string", description: "Bride's first and last name, or empty string" },
+                groomName: { type: "string", description: "Groom's first and last name, or empty string" },
+                weddingDate: { type: "string", description: "Date in YYYY-MM-DD format, or empty string" },
+                weddingTime: { type: "string", description: "Time in human-readable format like 5:00 PM, or empty string" },
+                guestCount: { type: "number", description: "Number of guests, or 0 if unknown" },
+                contactName: { type: "string", description: "Primary contact name, or empty string" },
+                contactPhone: { type: "string", description: "Contact phone number, or empty string" },
+                contactEmail: { type: "string", description: "Contact email address, or empty string" },
+                venueName: { type: "string", description: "Venue or location name, or empty string" },
+                venueAddress: { type: "string", description: "Full venue address including city and state, or empty string" },
+                menuDetails: { type: "string", description: "Any food or menu details mentioned, or empty string" },
+                allergies: { type: "string", description: "Any allergies or dietary restrictions mentioned, or empty string" },
+                specialRequests: { type: "string", description: "Any special requests or notes, or empty string" },
+                kitchenPackingList: { type: "string", description: "Detailed kitchen packing list as a multi-line string with quantities and categories" },
+                driverPackingList: { type: "string", description: "Detailed driver packing list as a multi-line string with quantities and categories" },
+                confidence: { type: "string", description: "high, medium, or low — how confident the extraction is" },
+              },
+              required: ["brideName", "groomName", "weddingDate", "weddingTime", "guestCount", "contactName", "contactPhone", "contactEmail", "venueName", "venueAddress", "menuDetails", "allergies", "specialRequests", "kitchenPackingList", "driverPackingList", "confidence"],
+              additionalProperties: false,
+            },
+          },
+        },
+      });
+
+      const content = result.choices[0]?.message?.content;
+      if (!content) throw new Error("LLM returned no content");
+      const parsed = typeof content === "string" ? JSON.parse(content) : content;
+      return parsed;
     }),
 
   // Pipeline summary for dashboard
