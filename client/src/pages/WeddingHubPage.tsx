@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import {
   Heart, Calendar, Users, DollarSign, MapPin, Phone, Mail,
   Plus, Edit, Trash2, ChevronRight, ArrowLeft, Upload, FileText,
-  Image, AlertTriangle, CheckCircle2, Clock, User, Map,
+  Image, AlertTriangle, CheckCircle2, Clock, User,
 } from "lucide-react";
 
 const PIPELINE_STAGES = [
@@ -86,7 +86,6 @@ export default function WeddingHubPage() {
   const [showEdit, setShowEdit] = useState(false);
   const [form, setForm] = useState<any>({});
   const [mapDateFilter, setMapDateFilter] = useState("all");
-  const [mapPopup, setMapPopup] = useState<any | null>(null);
 
   const weddingList = trpc.weddings.list.useQuery({ restaurantSlug: slug });
   const pipeline = trpc.weddings.getPipelineSummary.useQuery({ restaurantSlug: slug });
@@ -252,7 +251,15 @@ export default function WeddingHubPage() {
         <Button onClick={() => { setForm({}); setShowCreate(true); }}><Plus className="w-4 h-4 mr-1" /> New Wedding</Button>
       </div>
 
-      {/* Pipeline summary */}
+      {/* MAP — always visible at top */}
+      <WeddingMapTab
+        weddings={weddingList.data || []}
+        dateFilter={mapDateFilter}
+        onDateFilterChange={setMapDateFilter}
+        onWeddingClick={(id) => setSelectedWedding(id)}
+      />
+
+      {/* Pipeline summary counts */}
       {pipeline.data && (
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
           {pipeline.data.summary.map((s: any) => {
@@ -289,23 +296,13 @@ export default function WeddingHubPage() {
         </Card>
       )}
 
+      {/* Pipeline list — filterable by stage */}
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="pipeline">All</TabsTrigger>
           <TabsTrigger value="upcoming">Upcoming</TabsTrigger>
-          <TabsTrigger value="map" className="flex items-center gap-1"><Map className="w-3 h-3" /> Map</TabsTrigger>
           {PIPELINE_STAGES.map(s => <TabsTrigger key={s.value} value={s.value}>{s.label}</TabsTrigger>)}
         </TabsList>
-
-        {/* Map Tab */}
-        <TabsContent value="map" className="mt-4">
-          <WeddingMapTab
-            weddings={weddingList.data || []}
-            dateFilter={mapDateFilter}
-            onDateFilterChange={setMapDateFilter}
-            onWeddingClick={(id) => setSelectedWedding(id)}
-          />
-        </TabsContent>
 
         {["pipeline", "upcoming", ...PIPELINE_STAGES.map(s => s.value)].map(tabVal => (
           <TabsContent key={tabVal} value={tabVal} className="space-y-3 mt-4">

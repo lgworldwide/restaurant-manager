@@ -438,3 +438,10 @@
 - [x] Update ChecklistsPage completion view: show employee name + timestamp next to each completed task
 - [x] Update ChecklistsPage history/dashboard: Sarah can expand a completion and see per-task attribution
 - [x] Save checkpoint and deploy
+
+## Wedding Hub — Map at Top
+
+- [x] Move map to top of Wedding Hub main page (not in a tab)
+- [x] Keep pipeline/filter tabs (All, Upcoming, Inquiry, Consultation, etc.) below the map
+- [x] Map and list should stay in sync — date filter bar on map controls which pins are shown
+- [x] Save checkpoint and deploy
