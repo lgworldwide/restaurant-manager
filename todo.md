@@ -225,3 +225,51 @@
 ### Deploy
 - [x] Save checkpoint
 - [x] Deploy to production
+
+
+## Automated Inventory Tracking (Round 10)
+
+### DB Schema
+- [x] inventory_items table: id, restaurantSlug, name, category, currentStock, parLevel, reorderPoint, unitOfMeasure, preferredVendor, vendorItemCode, lastCountDate
+- [x] inventory_counts table: id, inventoryItemId, countedBy (userId), countDate, countedQuantity, notes
+- [x] vendor_rebate_programs table: id, vendorId, rebatePercentage, qualifyingMinimumSpend, qualifyingCategories (JSON), trackingPeriod (week/month/quarter), startDate, endDate
+- [x] vendor_volume_incentives table: id, vendorId, productName, requiredQuantity, freeProductReceived, dealExpirationDate
+- [x] vendor_tiered_pricing table: id, vendorId, productName, tierThresholds (JSON: [{minQty, maxQty, pricePerUnit}])
+- [x] vendor_promotional_deals table: id, vendorId, productNames (JSON), dealDescription, discountAmount, discountPercentage, startDate, endDate
+- [x] vendor_minimum_requirements table: id, vendorId, minimumType (dollar/cases/both), minimumValue, appliesToDeliveryDays (JSON), appliesToCategories (JSON)
+- [x] cogs_entries table: id, restaurantSlug, week, totalCost, theoreticalUsage (JSON), actualUsage (JSON), variancePercentage, notes
+- [x] sales_data_entries table: id, restaurantSlug, date, itemId, quantitySold, source (manual/toast)
+
+### Server Procedures
+- [ ] inventory.list, inventory.create, inventory.update, inventory.delete, inventory.getById
+- [ ] inventory.recordCount, inventory.getCountHistory, inventory.getCountsByDate
+- [ ] vendors.listRebatePrograms, vendors.createRebateProgram, vendors.updateRebateProgram
+- [ ] vendors.listVolumeIncentives, vendors.createVolumeIncentive, vendors.updateVolumeIncentive
+- [ ] vendors.listTieredPricing, vendors.createTieredPricing, vendors.updateTieredPricing
+- [ ] vendors.listPromotionalDeals, vendors.createPromotionalDeal, vendors.updatePromotionalDeal
+- [ ] vendors.listMinimumRequirements, vendors.updateMinimumRequirements
+- [ ] orders.generateSuggestedOrder (smart order generation with rebate/incentive optimization)
+- [ ] cogs.recordEntry, cogs.getVarianceReport, cogs.getMonthlyTrends
+- [ ] sales.recordManualEntry, sales.listByRestaurant
+- [ ] vendors.getSpendDashboard, vendors.getSpendByVendor, vendors.getPriceTrends
+
+### UI Pages
+- [ ] InventoryPage: master inventory list, par/reorder indicators, quick count button
+- [ ] InventoryCountPage: mobile-friendly count interface, color-coded par levels, count history
+- [ ] VendorProgramsPage: manage rebates, volume incentives, tiered pricing, promos, minimums
+- [ ] SmartOrderSuggestionsPage: suggested orders with optimization intelligence, rebate threshold nudging, volume incentive alerts
+- [ ] COGSTrackingPage: variance reports, theoretical vs actual usage, cost trends
+- [ ] VendorSpendDashboard: spend per vendor, price trends, rebate/incentive earnings, charts
+
+### Delivery Schedule Integration
+- [ ] Set Monday as default liquor order day for both Sangrias and Tipsy Taco
+- [ ] Wire liquor/bar items to use Monday delivery schedule in order generation
+
+### Navigation & Integration
+- [ ] Add Inventory nav section to sidebar for both restaurants
+- [ ] Wire all routes in App.tsx
+- [ ] Seed inventory items from existing food items + bar items
+
+### Deploy
+- [ ] Save checkpoint
+- [ ] Deploy to production

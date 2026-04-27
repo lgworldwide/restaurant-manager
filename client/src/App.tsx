@@ -31,6 +31,11 @@ import SalesMetricsPage from "./pages/SalesMetricsPage";
 import ShiftSchedulePage from "./pages/ShiftSchedulePage";
 import AccountManagementPage from "./pages/AccountManagementPage";
 import MyProfilePage from "./pages/MyProfilePage";
+import InventoryPage from "./pages/InventoryPage";
+import SmartOrderPage from "./pages/SmartOrderPage";
+import VendorProgramsPage from "./pages/VendorProgramsPage";
+import COGSPage from "./pages/COGSPage";
+import VendorSpendDashboard from "./pages/VendorSpendDashboard";
 import { trpc } from "@/lib/trpc";
 import { Loader2 } from "lucide-react";
 
@@ -67,6 +72,11 @@ function OwnerManagerRoutes() {
         <Route path="/restaurant/:slug/catering/packing-lists" component={PackingListsPage} />
         <Route path="/restaurant/:slug/catering/driver-portal" component={DriverPortalPage} />
         <Route path="/restaurant/:slug/catering/operations-map" component={OperationsMapPage} />
+        <Route path="/restaurant/:slug/inventory" component={InventoryPage} />
+        <Route path="/restaurant/:slug/inventory/smart-orders" component={SmartOrderPage} />
+        <Route path="/restaurant/:slug/inventory/vendor-programs" component={VendorProgramsPage} />
+        <Route path="/restaurant/:slug/inventory/cogs" component={COGSPage} />
+        <Route path="/restaurant/:slug/inventory/vendor-spend" component={VendorSpendDashboard} />
         <Route path="/restaurant/:restaurant/employees" component={EmployeeListPage} />
         <Route path="/restaurant/:restaurant/employees/performance" component={PerformanceChecklistPage} />
         <Route path="/restaurant/:restaurant/employees/sales" component={SalesMetricsPage} />

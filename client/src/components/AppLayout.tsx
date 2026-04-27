@@ -5,7 +5,7 @@ import {
   Calendar, Settings, ChevronRight,
   UtensilsCrossed, Menu, X, TrendingUp, ListOrdered, Wine, BookOpen, GraduationCap,
   Truck, ClipboardList, Navigation, Users, ClipboardCheck, Trophy,
-  LogOut, User, KeyRound, Shield,
+  LogOut, User, KeyRound, Shield, ShoppingCart, Percent,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -44,18 +44,25 @@ function getNavItems(slug: string, role: UserRole): NavItem[] {
     { label: "Price History", href: `/restaurant/${slug}/history`, icon: TrendingUp },
     { label: "Delivery Schedule", href: `/restaurant/${slug}/schedule`, icon: Calendar },
   ];
-  if (slug === "tipsy-taco") {
-    items.push({ label: "Bar Dashboard", href: `/restaurant/${slug}/bar`, icon: Wine, section: "Bar" });
-    items.push({ label: "Catalog", href: `/restaurant/${slug}/bar/catalog`, icon: Package });
-    items.push({ label: "Recipes", href: `/restaurant/${slug}/bar/recipes`, icon: BookOpen });
-    items.push({ label: "Tequila Profiles", href: `/restaurant/${slug}/bar/tequila-profiles`, icon: GraduationCap });
-  }
+  // Bar section — available for BOTH restaurants
+  items.push({ label: "Bar Dashboard", href: `/restaurant/${slug}/bar`, icon: Wine, section: "Bar" });
+  items.push({ label: "Catalog", href: `/restaurant/${slug}/bar/catalog`, icon: Package });
+  items.push({ label: "Recipes", href: `/restaurant/${slug}/bar/recipes`, icon: BookOpen });
+  items.push({ label: "Tequila Profiles", href: `/restaurant/${slug}/bar/tequila-profiles`, icon: GraduationCap });
+
   if (slug === "sangrias") {
     items.push({ label: "Inventory", href: `/restaurant/${slug}/catering/inventory`, icon: Package, section: "Catering" });
     items.push({ label: "Packing Lists", href: `/restaurant/${slug}/catering/packing-lists`, icon: ClipboardList });
     items.push({ label: "Driver Portal", href: `/restaurant/${slug}/catering/driver-portal`, icon: Truck });
     items.push({ label: "Operations Map", href: `/restaurant/${slug}/catering/operations-map`, icon: Navigation });
   }
+
+  // Inventory Tracking section — available for BOTH restaurants
+  items.push({ label: "Inventory", href: `/restaurant/${slug}/inventory`, icon: Package, section: "Inventory" });
+  items.push({ label: "Smart Orders", href: `/restaurant/${slug}/inventory/smart-orders`, icon: ShoppingCart });
+  items.push({ label: "Vendor Programs", href: `/restaurant/${slug}/inventory/vendor-programs`, icon: Percent });
+  items.push({ label: "COGS & Variance", href: `/restaurant/${slug}/inventory/cogs`, icon: TrendingUp });
+  items.push({ label: "Vendor Spend", href: `/restaurant/${slug}/inventory/vendor-spend`, icon: DollarSign });
   // Employees section — available for both restaurants
   items.push({ label: "Team", href: `/restaurant/${slug}/employees`, icon: Users, section: "Employees" });
   items.push({ label: "Performance", href: `/restaurant/${slug}/employees/performance`, icon: ClipboardCheck });

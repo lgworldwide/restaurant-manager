@@ -2,7 +2,7 @@ import { z } from "zod";
 import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, protectedProcedure, adminProcedure, router } from "./_core/trpc";
+import { publicProcedure, protectedProcedure, adminProcedure, managerProcedure, router } from "./_core/trpc";
 import { loginWithPassword, createAccount, listAccounts, updateAccountPassword, setAccountActive } from "./customAuth";
 import { TRPCError } from "@trpc/server";
 import { invokeLLM } from "./_core/llm";
@@ -35,6 +35,7 @@ import {
 import { runSeed } from "./seed";
 import { getDb } from "./db";
 import { runOptimization } from "./optimization";
+import { inventoryRouter } from "./inventoryRouter";
 
 export const appRouter = router({
   system: systemRouter,
@@ -1821,5 +1822,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { success: true };
       }),
   }),
+
+  inventory: inventoryRouter,
 });
 export type AppRouter = typeof appRouter;

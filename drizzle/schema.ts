@@ -557,3 +557,126 @@ export const userAccounts = mysqlTable("user_accounts", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 export type UserAccount = typeof userAccounts.$inferSelect;
+
+
+// ─── Automated Inventory Tracking ──────────────────────────────────────────────
+export const inventoryItems = mysqlTable("inventory_items", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  category: varchar("category", { length: 100 }).notNull(), // Food, Liquor, Beer, Dry Goods, Cocktail Ingredients, etc.
+  currentStock: decimal("currentStock", { precision: 10, scale: 2 }).notNull().default("0"),
+  parLevel: decimal("parLevel", { precision: 10, scale: 2 }).notNull(), // Ideal stock level
+  reorderPoint: decimal("reorderPoint", { precision: 10, scale: 2 }).notNull(), // When to reorder
+  unitOfMeasure: varchar("unitOfMeasure", { length: 50 }).notNull(), // "case", "bottle", "lb", "oz", etc.
+  preferredVendor: varchar("preferredVendor", { length: 100 }), // FK to vendors
+  vendorItemCode: varchar("vendorItemCode", { length: 100 }), // Item code from vendor
+  lastCountDate: timestamp("lastCountDate"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type InventoryItem = typeof inventoryItems.$inferSelect;
+
+export const inventoryCounts = mysqlTable("inventory_counts", {
+  id: int("id").autoincrement().primaryKey(),
+  inventoryItemId: int("inventoryItemId").notNull(),
+  countedByUserId: int("countedByUserId"), // FK to users table
+  countDate: timestamp("countDate").notNull(),
+  countedQuantity: decimal("countedQuantity", { precision: 10, scale: 2 }).notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type InventoryCount = typeof inventoryCounts.$inferSelect;
+
+export const vendorRebatePrograms = mysqlTable("vendor_rebate_programs", {
+  id: int("id").autoincrement().primaryKey(),
+  vendorId: int("vendorId").notNull(), // FK to vendors
+  rebatePercentage: decimal("rebatePercentage", { precision: 5, scale: 2 }).notNull(), // e.g., 3.00 for 3%
+  qualifyingMinimumSpend: decimal("qualifyingMinimumSpend", { precision: 12, scale: 2 }).notNull(), // Dollar amount
+  qualifyingCategories: text("qualifyingCategories"), // JSON array of categories or null for all
+  trackingPeriod: varchar("trackingPeriod", { length: 20 }).notNull(), // "week", "month", "quarter"
+  startDate: varchar("startDate", { length: 10 }).notNull(),
+  endDate: varchar("endDate", { length: 10 }),
+  isActive: boolean("isActive").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type VendorRebateProgram = typeof vendorRebatePrograms.$inferSelect;
+
+export const vendorVolumeIncentives = mysqlTable("vendor_volume_incentives", {
+  id: int("id").autoincrement().primaryKey(),
+  vendorId: int("vendorId").notNull(), // FK to vendors
+  productName: varchar("productName", { length: 255 }).notNull(),
+  requiredQuantity: decimal("requiredQuantity", { precision: 10, scale: 2 }).notNull(),
+  requiredUnit: varchar("requiredUnit", { length: 50 }).notNull(), // "case", "bottle", etc.
+  freeProductReceived: varchar("freeProductReceived", { length: 255 }).notNull(),
+  dealExpirationDate: varchar("dealExpirationDate", { length: 10 }),
+  isActive: boolean("isActive").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type VendorVolumeIncentive = typeof vendorVolumeIncentives.$inferSelect;
+
+export const vendorTieredPricing = mysqlTable("vendor_tiered_pricing", {
+  id: int("id").autoincrement().primaryKey(),
+  vendorId: int("vendorId").notNull(), // FK to vendors
+  productName: varchar("productName", { length: 255 }).notNull(),
+  tierThresholds: text("tierThresholds").notNull(), // JSON: [{minQty, maxQty, pricePerUnit}]
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type VendorTieredPricing = typeof vendorTieredPricing.$inferSelect;
+
+export const vendorPromotionalDeals = mysqlTable("vendor_promotional_deals", {
+  id: int("id").autoincrement().primaryKey(),
+  vendorId: int("vendorId").notNull(), // FK to vendors
+  productNames: text("productNames").notNull(), // JSON array
+  dealDescription: varchar("dealDescription", { length: 500 }).notNull(),
+  discountAmount: decimal("discountAmount", { precision: 10, scale: 2 }), // Fixed discount
+  discountPercentage: decimal("discountPercentage", { precision: 5, scale: 2 }), // Percentage discount
+  startDate: varchar("startDate", { length: 10 }).notNull(),
+  endDate: varchar("endDate", { length: 10 }).notNull(),
+  isActive: boolean("isActive").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type VendorPromotionalDeal = typeof vendorPromotionalDeals.$inferSelect;
+
+export const vendorMinimumRequirements = mysqlTable("vendor_minimum_requirements", {
+  id: int("id").autoincrement().primaryKey(),
+  vendorId: int("vendorId").notNull(), // FK to vendors
+  minimumType: varchar("minimumType", { length: 50 }).notNull(), // "dollar", "cases", "both"
+  minimumValue: decimal("minimumValue", { precision: 12, scale: 2 }).notNull(),
+  appliesToDeliveryDays: text("appliesToDeliveryDays"), // JSON array of day names or null for all days
+  appliesToCategories: text("appliesToCategories"), // JSON array of categories or null for all
+  isActive: boolean("isActive").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type VendorMinimumRequirement = typeof vendorMinimumRequirements.$inferSelect;
+
+export const cogsEntries = mysqlTable("cogs_entries", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }).notNull(),
+  weekStartDate: varchar("weekStartDate", { length: 10 }).notNull(),
+  totalCost: decimal("totalCost", { precision: 12, scale: 2 }).notNull(),
+  theoreticalUsage: text("theoreticalUsage"), // JSON: {itemId: quantity}
+  actualUsage: text("actualUsage"), // JSON: {itemId: quantity}
+  variancePercentage: decimal("variancePercentage", { precision: 5, scale: 2 }), // Calculated variance
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type COGSEntry = typeof cogsEntries.$inferSelect;
+
+export const salesDataEntries = mysqlTable("sales_data_entries", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }).notNull(),
+  entryDate: varchar("entryDate", { length: 10 }).notNull(),
+  inventoryItemId: int("inventoryItemId"), // FK to inventory_items (nullable for manual entries)
+  itemName: varchar("itemName", { length: 255 }), // For manual entries
+  quantitySold: decimal("quantitySold", { precision: 10, scale: 2 }).notNull(),
+  source: varchar("source", { length: 50 }).notNull(), // "manual", "toast"
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type SalesDataEntry = typeof salesDataEntries.$inferSelect;

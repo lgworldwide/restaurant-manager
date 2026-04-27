@@ -43,6 +43,13 @@
       "when": 1777154163908,
       "tag": "0005_ambiguous_shinobi_shaw",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1777300865854,
+      "tag": "0006_white_cassandra_nova",
+      "breakpoints": true
     }
   ]
 }
