@@ -40,6 +40,10 @@ import VendorContactsPage from "./pages/VendorContactsPage";
 import DeliveryReceivingPage from "./pages/DeliveryReceivingPage";
 import FullVendorListPage from "./pages/FullVendorListPage";
 import InventoryCountPage from "./pages/InventoryCountPage";
+import ChecklistsPage from "./pages/ChecklistsPage";
+import WeddingHubPage from "./pages/WeddingHubPage";
+import TaskTrackerPage from "./pages/TaskTrackerPage";
+import EmployeeTicketsPage from "./pages/EmployeeTicketsPage";
 import { trpc } from "@/lib/trpc";
 import { Loader2 } from "lucide-react";
 
@@ -85,6 +89,10 @@ function OwnerManagerRoutes() {
         <Route path="/restaurant/:slug/inventory/count" component={InventoryCountPage} />
         <Route path="/restaurant/:slug/vendors" component={FullVendorListPage} />
         <Route path="/restaurant/:slug/vendor-contacts" component={VendorContactsPage} />
+        <Route path="/restaurant/:slug/checklists" component={ChecklistsPage} />
+        <Route path="/restaurant/:slug/wedding-hub" component={WeddingHubPage} />
+        <Route path="/restaurant/:slug/tasks" component={TaskTrackerPage} />
+        <Route path="/restaurant/:slug/tickets" component={EmployeeTicketsPage} />
         <Route path="/restaurant/:restaurant/employees" component={EmployeeListPage} />
         <Route path="/restaurant/:restaurant/employees/performance" component={PerformanceChecklistPage} />
         <Route path="/restaurant/:restaurant/employees/sales" component={SalesMetricsPage} />
@@ -107,6 +115,8 @@ function EmployeeRoutes() {
         <Route path="/my-profile" component={MyProfilePage} />
         <Route path="/restaurant/:restaurant/employees/schedule" component={ShiftSchedulePage} />
         <Route path="/restaurant/:restaurant/employees/performance" component={PerformanceChecklistPage} />
+        <Route path="/restaurant/:slug/checklists" component={ChecklistsPage} />
+        <Route path="/restaurant/:slug/tickets" component={EmployeeTicketsPage} />
         <Route path="/404" component={NotFound} />
         <Route>{() => <Redirect to="/" />}</Route>
       </Switch>

@@ -483,6 +483,10 @@ export const shifts = mysqlTable("shifts", {
   positionsFilled: int("positionsFilled").notNull().default(0),
   isOpen: boolean("isOpen").notNull().default(true),
   notes: text("notes"),
+  shiftType: varchar("shiftType", { length: 30 }).default("mid"), // open, close, mid, double, first_cut
+  checkoutStatus: varchar("checkoutStatus", { length: 30 }).default("not_required"), // not_required, pending, checked_out
+  checkoutVerifiedBy: varchar("checkoutVerifiedBy", { length: 200 }),
+  checkoutVerifiedAt: timestamp("checkoutVerifiedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
@@ -726,3 +730,173 @@ export const deliveryReceivingItems = mysqlTable("delivery_receiving_items", {
   notes: text("notes"),
 });
 export type DeliveryReceivingItem = typeof deliveryReceivingItems.$inferSelect;
+
+
+// ─── Digital Checklists ─────────────────────────────────────────────────────
+export const checklistTemplates = mysqlTable("checklist_templates", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  category: varchar("category", { length: 100 }).notNull(), // opening, closing, foh, bar, cleaning, manager, temperature, ice_machine
+  tasks: json("tasks").$type<{ id: string; label: string; requiresTemp?: boolean; requiresNote?: boolean }[]>().notNull(),
+  isActive: boolean("isActive").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type ChecklistTemplate = typeof checklistTemplates.$inferSelect;
+
+export const checklistCompletions = mysqlTable("checklist_completions", {
+  id: int("id").autoincrement().primaryKey(),
+  templateId: int("templateId").notNull(),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }).notNull(),
+  completedByUserId: int("completedByUserId"),
+  completedByName: varchar("completedByName", { length: 200 }).notNull(),
+  shiftType: varchar("shiftType", { length: 30 }).notNull(), // open, close, mid, all_day
+  taskResults: json("taskResults").$type<{ taskId: string; completed: boolean; tempValue?: string; note?: string }[]>().notNull(),
+  completionPercentage: int("completionPercentage").notNull().default(0),
+  notes: text("notes"),
+  completedAt: timestamp("completedAt").defaultNow().notNull(),
+});
+export type ChecklistCompletion = typeof checklistCompletions.$inferSelect;
+
+// ─── Wedding Hub ────────────────────────────────────────────────────────────
+export const weddings = mysqlTable("weddings", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }).notNull(),
+  brideName: varchar("brideName", { length: 200 }),
+  groomName: varchar("groomName", { length: 200 }),
+  weddingDate: timestamp("weddingDate").notNull(),
+  weddingTime: varchar("weddingTime", { length: 20 }),
+  guestCount: int("guestCount"),
+  contactName: varchar("contactName", { length: 200 }),
+  contactPhone: varchar("contactPhone", { length: 50 }),
+  contactEmail: varchar("contactEmail", { length: 320 }),
+  venueName: varchar("venueName", { length: 255 }),
+  venueContactName: varchar("venueContactName", { length: 200 }),
+  venuePhone: varchar("venuePhone", { length: 50 }),
+  venueEmail: varchar("venueEmail", { length: 320 }),
+  venueAddress: text("venueAddress"),
+  paymentStatus: varchar("paymentStatus", { length: 30 }).notNull().default("pending"), // pending, deposit_paid, balance_due, fully_paid, overdue
+  totalAmount: decimal("totalAmount", { precision: 10, scale: 2 }),
+  depositAmount: decimal("depositAmount", { precision: 10, scale: 2 }),
+  allergies: text("allergies"),
+  specialRequests: text("specialRequests"),
+  menuDetails: text("menuDetails"),
+  pipelineStage: varchar("pipelineStage", { length: 30 }).notNull().default("inquiry"), // inquiry, consultation, proposal, contract, planning, event_day, follow_up
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type Wedding = typeof weddings.$inferSelect;
+
+export const weddingStaffAssignments = mysqlTable("wedding_staff_assignments", {
+  id: int("id").autoincrement().primaryKey(),
+  weddingId: int("weddingId").notNull(),
+  employeeId: int("employeeId").notNull(),
+  role: varchar("role", { length: 100 }),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type WeddingStaffAssignment = typeof weddingStaffAssignments.$inferSelect;
+
+export const weddingFiles = mysqlTable("wedding_files", {
+  id: int("id").autoincrement().primaryKey(),
+  weddingId: int("weddingId").notNull(),
+  fileType: varchar("fileType", { length: 30 }).notNull(), // invoice, photo, contract, other
+  fileUrl: text("fileUrl").notNull(),
+  fileKey: text("fileKey").notNull(),
+  fileName: varchar("fileName", { length: 500 }),
+  uploadedByName: varchar("uploadedByName", { length: 200 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type WeddingFile = typeof weddingFiles.$inferSelect;
+
+// ─── Task & Request Tracker ─────────────────────────────────────────────────
+export const taskRequests = mysqlTable("task_requests", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }).notNull(),
+  category: varchar("category", { length: 50 }).notNull(), // customer_complaint, donation_request, vendor_request, partnership, general
+  requesterName: varchar("requesterName", { length: 200 }),
+  requesterContact: varchar("requesterContact", { length: 300 }),
+  dateReceived: timestamp("dateReceived").notNull(),
+  priority: varchar("priority", { length: 20 }).notNull().default("medium"), // low, medium, high, urgent
+  assignedTo: varchar("assignedTo", { length: 200 }),
+  status: varchar("status", { length: 30 }).notNull().default("new"), // new, in_progress, waiting, resolved
+  dueDate: timestamp("dueDate"),
+  description: text("description"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type TaskRequest = typeof taskRequests.$inferSelect;
+
+export const taskRequestNotes = mysqlTable("task_request_notes", {
+  id: int("id").autoincrement().primaryKey(),
+  taskRequestId: int("taskRequestId").notNull(),
+  authorName: varchar("authorName", { length: 200 }).notNull(),
+  content: text("content").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type TaskRequestNote = typeof taskRequestNotes.$inferSelect;
+
+export const taskRequestFiles = mysqlTable("task_request_files", {
+  id: int("id").autoincrement().primaryKey(),
+  taskRequestId: int("taskRequestId").notNull(),
+  fileUrl: text("fileUrl").notNull(),
+  fileKey: text("fileKey").notNull(),
+  fileName: varchar("fileName", { length: 500 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type TaskRequestFile = typeof taskRequestFiles.$inferSelect;
+
+// ─── Employee Ticket System ─────────────────────────────────────────────────
+export const employeeTickets = mysqlTable("employee_tickets", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }).notNull(),
+  submittedByUserId: int("submittedByUserId"),
+  submittedByName: varchar("submittedByName", { length: 200 }).notNull(),
+  category: varchar("category", { length: 50 }).notNull(), // workplace_concern, equipment_problem, schedule_conflict, interpersonal, suggestion, meeting_request
+  subject: varchar("subject", { length: 500 }).notNull(),
+  description: text("description"),
+  priority: varchar("priority", { length: 20 }).notNull().default("medium"), // low, medium, high, urgent
+  assignedTo: varchar("assignedTo", { length: 200 }),
+  status: varchar("status", { length: 30 }).notNull().default("submitted"), // submitted, acknowledged, in_progress, resolved
+  isSensitive: boolean("isSensitive").notNull().default(false),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type EmployeeTicket = typeof employeeTickets.$inferSelect;
+
+export const employeeTicketMessages = mysqlTable("employee_ticket_messages", {
+  id: int("id").autoincrement().primaryKey(),
+  ticketId: int("ticketId").notNull(),
+  authorName: varchar("authorName", { length: 200 }).notNull(),
+  authorRole: varchar("authorRole", { length: 30 }).notNull(), // employee, manager, owner
+  content: text("content").notNull(),
+  isInternalNote: boolean("isInternalNote").notNull().default(false),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type EmployeeTicketMessage = typeof employeeTicketMessages.$inferSelect;
+
+// ─── Shift Templates ────────────────────────────────────────────────────────
+export const shiftTemplates = mysqlTable("shift_templates", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  positions: json("positions").$type<{ role: string; count: number }[]>().notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type ShiftTemplate = typeof shiftTemplates.$inferSelect;
+
+// ─── Employee License Files ─────────────────────────────────────────────────
+export const employeeLicenseFiles = mysqlTable("employee_license_files", {
+  id: int("id").autoincrement().primaryKey(),
+  employeeId: int("employeeId").notNull(),
+  credentialId: int("credentialId"), // optional FK to employee_credentials
+  fileUrl: text("fileUrl").notNull(),
+  fileKey: text("fileKey").notNull(),
+  fileName: varchar("fileName", { length: 500 }),
+  uploadedByName: varchar("uploadedByName", { length: 200 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type EmployeeLicenseFile = typeof employeeLicenseFiles.$inferSelect;

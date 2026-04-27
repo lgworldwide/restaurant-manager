@@ -6,7 +6,7 @@ import {
   UtensilsCrossed, Menu, X, TrendingUp, ListOrdered, Wine, BookOpen, GraduationCap,
   Truck, ClipboardList, Navigation, Users, ClipboardCheck, Trophy,
   LogOut, User, KeyRound, Shield, ShoppingCart, Percent,
-  Building2, Contact, PackageCheck,
+  Building2, Contact, PackageCheck, CheckSquare, Heart, ListTodo, MessageSquare, Ticket,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,8 @@ function getNavItems(slug: string, role: UserRole): NavItem[] {
       { label: "My Profile", href: "/my-profile", icon: User },
       { label: "My Schedule", href: `/restaurant/${slug}/employees/schedule`, icon: Calendar, section: "Employee" },
       { label: "My Evaluations", href: `/restaurant/${slug}/employees/performance`, icon: ClipboardCheck },
+      { label: "Checklists", href: `/restaurant/${slug}/checklists`, icon: CheckSquare, section: "Operations" },
+      { label: "Submit Ticket", href: `/restaurant/${slug}/tickets`, icon: Ticket },
     ];
   }
 
@@ -60,6 +62,11 @@ function getNavItems(slug: string, role: UserRole): NavItem[] {
     { label: "Delivery Receiving", href: `/restaurant/${slug}/inventory/delivery-receiving`, icon: PackageCheck },
   ];
 
+  // Operations section
+  items.push({ label: "Checklists", href: `/restaurant/${slug}/checklists`, icon: CheckSquare, section: "Operations" });
+  items.push({ label: "Task Tracker", href: `/restaurant/${slug}/tasks`, icon: ListTodo });
+  items.push({ label: "Employee Tickets", href: `/restaurant/${slug}/tickets`, icon: Ticket });
+
   // Bar section — available for BOTH restaurants
   items.push({ label: "Bar Dashboard", href: `/restaurant/${slug}/bar`, icon: Wine, section: "Bar" });
   items.push({ label: "Catalog", href: `/restaurant/${slug}/bar/catalog`, icon: Package });
@@ -72,6 +79,7 @@ function getNavItems(slug: string, role: UserRole): NavItem[] {
     items.push({ label: "Packing Lists", href: `/restaurant/${slug}/catering/packing-lists`, icon: ClipboardList });
     items.push({ label: "Driver Portal", href: `/restaurant/${slug}/catering/driver-portal`, icon: Truck });
     items.push({ label: "Operations Map", href: `/restaurant/${slug}/catering/operations-map`, icon: Navigation });
+    items.push({ label: "Wedding Hub", href: `/restaurant/${slug}/wedding-hub`, icon: Heart });
   }
 
   // Employees section — available for both restaurants

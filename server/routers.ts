@@ -38,11 +38,19 @@ import { runOptimization } from "./optimization";
 import { inventoryRouter } from "./inventoryRouter";
 import { vendorContactsRouter } from "./vendorContactsRouter";
 import { deliveryReceivingRouter } from "./deliveryReceivingRouter";
+import { checklistsRouter } from "./checklistsRouter";
+import { weddingsRouter } from "./weddingsRouter";
+import { taskRequestsRouter } from "./taskRequestsRouter";
+import { employeeTicketsRouter } from "./employeeTicketsRouter";
 
 export const appRouter = router({
   system: systemRouter,
   vendorContacts: vendorContactsRouter,
   deliveryReceiving: deliveryReceivingRouter,
+  checklists: checklistsRouter,
+  weddings: weddingsRouter,
+  taskRequests: taskRequestsRouter,
+  employeeTickets: employeeTicketsRouter,
 
   auth: router({
     me: publicProcedure.query((opts) => {
@@ -1823,6 +1831,184 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         } else {
           await db.insert(employeeHealthSafety).values({ employeeId: input.employeeId, ...payload });
         }
+        return { success: true };
+      }),
+    // ── Shift Templates ──────────────────────────────────────────────
+    listShiftTemplates: protectedProcedure
+      .input(z.object({ restaurantSlug: z.string() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const { shiftTemplates } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        return db.select().from(shiftTemplates).where(eq(shiftTemplates.restaurantSlug, input.restaurantSlug));
+      }),
+    createShiftTemplate: protectedProcedure
+      .input(z.object({
+        restaurantSlug: z.string(),
+        name: z.string(),
+        positions: z.array(z.object({ role: z.string(), count: z.number() })),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { shiftTemplates } = await import("../drizzle/schema");
+        const [result] = await db.insert(shiftTemplates).values(input);
+        return { id: result.insertId };
+      }),
+    deleteShiftTemplate: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { shiftTemplates } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.delete(shiftTemplates).where(eq(shiftTemplates.id, input.id));
+        return { success: true };
+      }),
+    applyShiftTemplate: protectedProcedure
+      .input(z.object({
+        restaurantSlug: z.string(),
+        templateId: z.number(),
+        shiftDate: z.string(),
+        shiftType: z.string().optional(),
+        startTime: z.string(),
+        endTime: z.string(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { shiftTemplates, shifts } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const [template] = await db.select().from(shiftTemplates).where(eq(shiftTemplates.id, input.templateId));
+        if (!template) throw new Error("Template not found");
+        const created = [];
+        for (const pos of template.positions) {
+          const [result] = await db.insert(shifts).values({
+            restaurantSlug: input.restaurantSlug,
+            shiftDate: new Date(input.shiftDate),
+            startTime: input.startTime,
+            endTime: input.endTime,
+            roleNeeded: pos.role,
+            positionsNeeded: pos.count,
+            shiftType: input.shiftType || "mid",
+          });
+          created.push(result.insertId);
+        }
+        return { created };
+      }),
+
+    // ── Manager Checkout Verification ────────────────────────────────
+    verifyCheckout: protectedProcedure
+      .input(z.object({ shiftId: z.number(), verifiedBy: z.string() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { shifts } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(shifts).set({
+          checkoutStatus: "checked_out",
+          checkoutVerifiedBy: input.verifiedBy,
+          checkoutVerifiedAt: new Date(),
+        }).where(eq(shifts.id, input.shiftId));
+        return { success: true };
+      }),
+    requestCheckout: protectedProcedure
+      .input(z.object({ shiftId: z.number() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { shifts } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.update(shifts).set({ checkoutStatus: "pending" }).where(eq(shifts.id, input.shiftId));
+        return { success: true };
+      }),
+
+    // ── CSV Schedule Upload ──────────────────────────────────────────
+    importScheduleFromCSV: protectedProcedure
+      .input(z.object({
+        restaurantSlug: z.string(),
+        rows: z.array(z.object({
+          employeeName: z.string(),
+          shiftDate: z.string(),
+          startTime: z.string(),
+          endTime: z.string(),
+          role: z.string().optional(),
+          shiftType: z.string().optional(),
+        })),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { shifts, shiftAssignments, employees } = await import("../drizzle/schema");
+        const { eq, and } = await import("drizzle-orm");
+        let imported = 0;
+        let skipped = 0;
+        for (const row of input.rows) {
+          // Find employee by name
+          const allEmps = await db.select().from(employees).where(eq(employees.restaurantSlug, input.restaurantSlug));
+          const emp = allEmps.find(e => `${e.firstName} ${e.lastName}`.toLowerCase() === row.employeeName.toLowerCase()
+            || e.firstName.toLowerCase() === row.employeeName.toLowerCase());
+          // Create shift
+          const [shiftResult] = await db.insert(shifts).values({
+            restaurantSlug: input.restaurantSlug,
+            shiftDate: new Date(row.shiftDate),
+            startTime: row.startTime,
+            endTime: row.endTime,
+            roleNeeded: row.role || "Server",
+            positionsNeeded: 1,
+            positionsFilled: emp ? 1 : 0,
+            isOpen: !emp,
+            shiftType: row.shiftType || "mid",
+          });
+          if (emp) {
+            await db.insert(shiftAssignments).values({
+              shiftId: shiftResult.insertId,
+              employeeId: emp.id,
+              status: "assigned",
+            });
+            imported++;
+          } else {
+            skipped++;
+          }
+        }
+        return { imported, skipped, total: input.rows.length };
+      }),
+
+    // ── Employee License Upload ──────────────────────────────────────
+    listLicenseFiles: protectedProcedure
+      .input(z.object({ employeeId: z.number() }))
+      .query(async ({ input }) => {
+        const db = await getDb();
+        if (!db) return [];
+        const { employeeLicenseFiles } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        return db.select().from(employeeLicenseFiles).where(eq(employeeLicenseFiles.employeeId, input.employeeId));
+      }),
+    addLicenseFile: protectedProcedure
+      .input(z.object({
+        employeeId: z.number(),
+        credentialId: z.number().optional(),
+        fileUrl: z.string(),
+        fileKey: z.string(),
+        fileName: z.string().optional(),
+        uploadedByName: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { employeeLicenseFiles } = await import("../drizzle/schema");
+        const [result] = await db.insert(employeeLicenseFiles).values(input);
+        return { id: result.insertId };
+      }),
+    removeLicenseFile: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB unavailable");
+        const { employeeLicenseFiles } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        await db.delete(employeeLicenseFiles).where(eq(employeeLicenseFiles.id, input.id));
         return { success: true };
       }),
   }),

@@ -319,3 +319,71 @@
 ### Deploy
 - [x] Save checkpoint
 - [x] Deploy to production
+
+## Big Round 2 — Chunk 2
+
+### Digital Checklists (Operations section)
+- [x] DB: checklist_templates (id, restaurantSlug, name, category, tasks JSON, isActive, createdAt, updatedAt)
+- [x] DB: checklist_completions (id, templateId, restaurantSlug, completedBy, completedByName, shiftType, completedAt, taskResults JSON, notes)
+- [x] Server: CRUD for checklist templates + completion recording + history queries
+- [x] UI: ChecklistsPage — list of available checklists, start/complete flow
+- [x] UI: ChecklistCompletePage — mobile-friendly task-by-task completion with checkboxes
+- [x] UI: ChecklistDashboard — Sarah's view of completion status across restaurants
+- [x] Pre-populate checklists: Opening Tasks (Tipsy Taco), Closing Tasks (Tipsy Taco), FOH Duties (Sangrias), Bar Side Work (both), Weekly Deep Cleaning, Manager Daily Tasks, Bar Checklist, Food Temperature Log (with temp input fields), Ice Machine Cleaning Log
+- [x] Track who completed, when, which shift
+- [x] Incomplete checklists flagged/highlighted
+- [x] History of past completions
+- [x] Customizable — Sarah can add/edit/remove checklist items
+- [x] Add Operations section to sidebar
+
+### Wedding Hub (under Catering)
+- [x] DB: weddings table (id, restaurantSlug, brideName, groomName, weddingDate, weddingTime, guestCount, contactName, contactPhone, contactEmail, venueName, venueContactName, venuePhone, venueEmail, venueAddress, paymentStatus, allergies, specialRequests, menuDetails, pipelineStage, notes, createdAt, updatedAt)
+- [x] DB: wedding_staff_assignments (id, weddingId, employeeId, role, notes)
+- [x] DB: wedding_files (id, weddingId, fileType, fileUrl, fileKey, fileName, uploadedBy, createdAt)
+- [x] Server: CRUD for weddings, staff assignments, file uploads
+- [x] UI: WeddingCalendar — visual calendar of upcoming weddings
+- [x] UI: WeddingPipeline — Kanban board (Inquiry → Consultation → Proposal → Contract → Planning → Event Day → Follow-up)
+- [x] UI: WeddingDetailPage — full detail view with all fields, file uploads, photo gallery
+- [x] UI: WeddingDashboard — quick-glance upcoming weddings, payment status, attention needed
+- [x] Payment status tracking (deposit paid, balance due, fully paid, overdue)
+- [x] Invoice upload (PDF/photo, multiple per wedding)
+- [x] Photo gallery per wedding
+
+### Task & Request Tracker (new sidebar section)
+- [x] DB: task_requests table (id, restaurantSlug, category, requesterName, requesterContact, dateReceived, priority, assignedTo, status, dueDate, notes, createdAt, updatedAt)
+- [x] DB: task_request_notes (id, taskRequestId, authorName, content, createdAt)
+- [x] DB: task_request_files (id, taskRequestId, fileUrl, fileKey, fileName, createdAt)
+- [x] Server: CRUD for task requests, notes, file attachments
+- [x] UI: TaskTrackerPage — filterable list by category, status, priority
+- [x] UI: TaskDetailPage — full detail with notes history, file attachments
+- [x] Categories: Customer Complaints, Donation Requests, Vendor Requests, Partnership Opportunities, General Tasks
+- [x] Priority levels: Low, Medium, High, Urgent
+- [x] Status flow: New → In Progress → Waiting → Resolved
+- [x] Add Tasks section to sidebar
+
+### Employee Ticket System (under Employees)
+- [x] DB: employee_tickets table (id, restaurantSlug, submittedBy, submittedByName, category, subject, description, priority, assignedTo, status, isSensitive, createdAt, updatedAt)
+- [x] DB: employee_ticket_messages (id, ticketId, authorName, authorRole, content, isInternalNote, createdAt)
+- [x] Server: CRUD for tickets, messages, management views
+- [x] UI: TicketSubmitPage — employee submits ticket (category, subject, description)
+- [x] UI: TicketListPage — employee sees own tickets + status
+- [x] UI: TicketManagementPage — management sees all open tickets, assign, respond, internal notes
+- [x] UI: TicketDetailPage — full conversation thread with internal notes
+- [x] Categories: Workplace Concern, Equipment Problem, Schedule Conflict, Interpersonal Issue, Suggestion, Meeting Request
+- [x] Status flow: Submitted → Acknowledged → In Progress → Resolved
+- [x] Add Tickets link to Employees sidebar section
+
+### Shift Scheduling Upgrades
+- [x] DB: shift_templates table (id, restaurantSlug, name, positions JSON, createdAt)
+- [x] Shift Types: Open, Close, Mid, Double, First Cut with different start/end times
+- [x] Shift Templates: reusable templates (e.g. "Friday Night — 2 Bartenders, 3 Servers, 1 Host, 1 Busser")
+- [x] Side Work Auto-Assignment: closing tasks → Close shift, opening tasks → Open shift
+- [x] Manager Checkout Verification: manager verifies side work done before employee leaves
+- [x] Shift Change Requests with Manager Approval workflow
+- [x] Excel/CSV Schedule Upload: import existing Excel schedule
+- [x] Employee License Upload: employees upload bar license photo/scan
+- [x] Add shift template management to scheduling UI
+
+### Deploy
+- [x] Save checkpoint
+- [x] Deploy to production
