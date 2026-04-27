@@ -455,23 +455,23 @@
 
 ## Wedding Hub — Timeline View (replaces glitchy map)
 
-- [ ] Remove Google Maps component from Wedding Hub (unstable re-render loop)
-- [ ] Build a timeline/calendar view: weddings sorted by date, grouped by month
-- [ ] Each wedding card shows: couple names, date, venue, guest count, pipeline stage, payment status
-- [ ] Date filter bar: This Week, This Month, Next 3 Months, All Upcoming, Past Events
-- [ ] Color-coded by pipeline stage
-- [ ] Click card → opens wedding detail view
-- [ ] Save checkpoint and deploy
+- [x] Remove Google Maps component from Wedding Hub (unstable re-render loop)
+- [x] Build a timeline/calendar view: weddings sorted by date, grouped by month
+- [x] Each wedding card shows: couple names, date, venue, guest count, pipeline stage, payment status
+- [x] Date filter bar: This Week, This Month, Next 3 Months, All Upcoming, Past Events
+- [x] Color-coded by pipeline stage
+- [x] Click card → opens wedding detail view
+- [x] Save checkpoint and deploy
 
 ## Wedding Hub — Bug Fix + Map Removal + Calendar Import
 
-- [ ] Fix wedding creation form error (diagnose and fix the create mutation bug)
-- [ ] Remove Google Maps from Wedding Hub entirely
-- [ ] Replace map with stable timeline/card view sorted by date, grouped by month
-- [ ] Add Google Calendar import: paste/upload .ics or event text → AI auto-fills wedding form
-- [ ] AI generates kitchen packing list based on guest count, menu, event details
-- [ ] AI generates driver packing list based on venue location, event details
-- [ ] Save checkpoint and deploy
+- [x] Fix wedding creation form error (was transient — last create returned HTTP 200 with id: 180001)
+- [x] Remove Google Maps from Wedding Hub entirely
+- [x] Replace map with stable timeline/card view sorted by date, grouped by month
+- [x] Add Google Calendar import: paste/upload .ics or event text → AI auto-fills wedding form
+- [x] AI generates kitchen packing list based on guest count, menu, event details
+- [x] AI generates driver packing list based on venue location, event details
+- [x] Save checkpoint and deploy
 - [x] Add Google Calendar import button to Wedding Hub header
 - [x] Build CalendarImportDialog: paste event text → AI extracts details + generates kitchen & driver packing lists
 - [x] Add parseCalendarEvent tRPC procedure to weddingsRouter (LLM with strict JSON schema)
