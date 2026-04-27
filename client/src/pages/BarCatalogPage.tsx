@@ -445,7 +445,7 @@ function BrandGroup({ brand, items, onEdit, sortField, restaurantSlug }: {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function BarCatalogPage() {
   const params = useParams<{ restaurant: string }>();
-  const restaurantSlug = params.restaurant ?? "tipsy-taco";
+  const restaurantSlug = params.restaurant || "sangrias";
 
   const [search, setSearch] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("all");
@@ -521,20 +521,7 @@ export default function BarCatalogPage() {
     [items]
   );
 
-  if (restaurantSlug !== "tipsy-taco") {
-    return (
-      <div className="p-8 max-w-lg">
-        <div className="flex items-center gap-3 mb-4">
-          <Wine className="w-8 h-8 text-muted-foreground" />
-          <div>
-            <h1 className="text-xl font-bold text-foreground">Bar Catalog</h1>
-            <p className="text-muted-foreground text-sm">Not available for this restaurant yet.</p>
-          </div>
-        </div>
-        <p className="text-sm text-muted-foreground">The bar/alcohol section is currently set up for Tipsy Taco only.</p>
-      </div>
-    );
-  }
+
 
   return (
     <div className="p-4 md:p-6 max-w-5xl">
@@ -544,7 +531,7 @@ export default function BarCatalogPage() {
           <Wine className="w-7 h-7 text-amber-600 shrink-0" />
           <div>
             <h1 className="text-xl md:text-2xl font-bold text-foreground">Bar Catalog</h1>
-            <p className="text-muted-foreground text-sm">Tipsy Taco — Tequila &amp; Spirits</p>
+            <p className="text-muted-foreground text-sm">{restaurantSlug === "sangrias" ? "Sangrias" : "Tipsy Taco"} — Spirits &amp; Bar Inventory</p>
           </div>
         </div>
         {/* View mode toggle — only shown in brand-grouped mode */}

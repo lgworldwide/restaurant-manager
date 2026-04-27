@@ -6,6 +6,8 @@ import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { registerCateringUploadRoutes } from "../cateringUpload";
 import { registerCOGSUploadRoutes } from "../cogsUpload";
+import { registerInventoryUploadRoutes } from "../inventoryUpload";
+import { registerRecipeUploadRoutes } from "../recipeUpload";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -40,6 +42,8 @@ async function startServer() {
   registerOAuthRoutes(app);
   registerCateringUploadRoutes(app);
   registerCOGSUploadRoutes(app);
+  registerInventoryUploadRoutes(app);
+  registerRecipeUploadRoutes(app);
   // tRPC API
   app.use(
     "/api/trpc",

@@ -396,3 +396,23 @@
 - [x] Sub-categories within groups (e.g. produce & meat under Food, tequila & vodka under Liquor)
 - [x] Add role-based filtering to Task Tracker page
 - [x] Save checkpoint and deploy
+
+## Inventory Spreadsheet Upload
+
+- [x] Server: spreadsheet upload endpoint (parse Excel/CSV, match items by name, update quantities)
+- [x] DB: inventory_uploads table to track upload history (id, restaurantSlug, uploadedBy, fileName, itemsUpdated, createdAt)
+- [x] Show last updated date on each inventory item
+- [x] Show upload history with date, who uploaded, how many items updated
+- [x] UI: upload button on Inventory page with drag-and-drop or file picker
+- [x] UI: upload preview showing matched items and quantities before confirming
+- [x] UI: history tab/section showing past uploads and counts
+- [x] Save checkpoint and deploy
+
+## Bar Recipe Document Upload (Sangrias)
+
+- [x] Server: recipe document upload endpoint (parse PDF/image, extract recipes via AI)
+- [x] DB: bar_recipes table already exists — reused for imported recipes
+- [x] UI: Recipe upload in Bar section — upload document, AI extracts recipes, preview and confirm
+- [x] UI: Recipe list view with search and category filter
+- [x] Ensure Sangrias Bar section is visible in sidebar (removed tipsy-taco restriction)
+- [x] Save checkpoint and deploy

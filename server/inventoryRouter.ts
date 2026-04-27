@@ -843,4 +843,21 @@ export const inventoryRouter = router({
         lastCountDate: lastCount?.toISOString() ?? null,
       };
     }),
+
+  // ─── Upload History ─────────────────────────────────────────────────────
+  getUploadHistory: protectedProcedure
+    .input(z.object({
+      restaurantSlug: z.string(),
+      limit: z.number().min(1).max(100).default(20),
+    }))
+    .query(async ({ input }) => {
+      const db = await getDb();
+      if (!db) return [];
+      const { inventoryUploads } = await import("../drizzle/schema");
+      const { eq, desc } = await import("drizzle-orm");
+      return db.select().from(inventoryUploads)
+        .where(eq(inventoryUploads.restaurantSlug, input.restaurantSlug))
+        .orderBy(desc(inventoryUploads.createdAt))
+        .limit(input.limit);
+    }),
 });

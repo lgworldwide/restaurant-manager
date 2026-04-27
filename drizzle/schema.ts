@@ -900,3 +900,15 @@ export const employeeLicenseFiles = mysqlTable("employee_license_files", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 export type EmployeeLicenseFile = typeof employeeLicenseFiles.$inferSelect;
+
+// ─── Inventory Uploads History ──────────────────────────────────────────────
+export const inventoryUploads = mysqlTable("inventory_uploads", {
+  id: int("id").primaryKey().autoincrement(),
+  restaurantSlug: varchar("restaurant_slug", { length: 100 }).notNull(),
+  uploadedByName: varchar("uploaded_by_name", { length: 255 }).notNull(),
+  fileName: varchar("file_name", { length: 500 }).notNull(),
+  itemsUpdated: int("items_updated").notNull().default(0),
+  itemsCreated: int("items_created").notNull().default(0),
+  totalRows: int("total_rows").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});

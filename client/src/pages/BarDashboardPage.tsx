@@ -83,7 +83,7 @@ function StatCard({
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function BarDashboardPage() {
   const params = useParams<{ restaurant: string }>();
-  const restaurantSlug = params.restaurant ?? "tipsy-taco";
+  const restaurantSlug = params.restaurant || "sangrias";
 
   const { data: items = [] } = trpc.bar.list.useQuery(
     { restaurantSlug },
@@ -136,20 +136,6 @@ export default function BarDashboardPage() {
       .slice(0, 5);
   }, [barItems]);
 
-  if (restaurantSlug !== "tipsy-taco") {
-    return (
-      <div className="p-8 max-w-lg">
-        <div className="flex items-center gap-3 mb-4">
-          <Wine className="w-8 h-8 text-muted-foreground" />
-          <h1 className="text-xl font-bold text-foreground">Bar Dashboard</h1>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          The bar section is currently set up for Tipsy Taco only.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <div className="p-6 max-w-6xl">
       {/* Header */}
@@ -158,7 +144,7 @@ export default function BarDashboardPage() {
           <Wine className="w-7 h-7 text-amber-600 shrink-0" />
           <div>
             <h1 className="text-2xl font-bold text-foreground">Bar Dashboard</h1>
-            <p className="text-muted-foreground text-sm">Tipsy Taco — Spirits &amp; Inventory Overview</p>
+            <p className="text-muted-foreground text-sm">{restaurantSlug === "sangrias" ? "Sangrias" : "Tipsy Taco"} — Spirits &amp; Inventory Overview</p>
           </div>
         </div>
         <div className="flex gap-2">

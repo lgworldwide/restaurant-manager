@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useRef } from "react";
 import { useParams } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Input } from "@/components/ui/input";
@@ -29,6 +30,11 @@ import {
   ChevronDown,
   ChevronRight,
   Info,
+  Upload,
+  FileUp,
+  Check,
+  X,
+  Loader2,
 } from "lucide-react";
 
 // ─── Types matching the actual API shape ──────────────────────────────────────
@@ -445,12 +451,82 @@ function RecipeCard({ recipe, onEdit, onDelete }: {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function BarRecipesPage() {
   const params = useParams<{ restaurant: string }>();
-  const restaurantSlug = params.restaurant ?? "tipsy-taco";
+  const restaurantSlug = params.restaurant || "sangrias";
 
   const [search, setSearch] = useState("");
   const [filterCategory, setFilterCategory] = useState("all");
   const [showForm, setShowForm] = useState(false);
   const [editRecipe, setEditRecipe] = useState<Recipe | null>(null);
+  const [showUpload, setShowUpload] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [extractedRecipes, setExtractedRecipes] = useState<any[] | null>(null);
+  const [selectedRecipes, setSelectedRecipes] = useState<Set<number>>(new Set());
+  const [importing, setImporting] = useState(false);
+  const [extractionNotes, setExtractionNotes] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setExtractedRecipes(null);
+    setExtractionNotes(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("restaurantSlug", restaurantSlug);
+      const resp = await fetch("/api/recipes/extract", { method: "POST", body: formData });
+      const data = await resp.json();
+      if (data.success && data.recipes) {
+        setExtractedRecipes(data.recipes);
+        setSelectedRecipes(new Set(data.recipes.map((_: any, i: number) => i)));
+        setExtractionNotes(data.notes);
+        toast.success(`Found ${data.recipes.length} recipes (${data.confidence} confidence)`);
+      } else {
+        toast.error(data.error || "Failed to extract recipes");
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Upload failed");
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleImportSelected = async () => {
+    if (!extractedRecipes) return;
+    const toImport = extractedRecipes.filter((_, i) => selectedRecipes.has(i));
+    if (toImport.length === 0) { toast.error("Select at least one recipe"); return; }
+    setImporting(true);
+    try {
+      const resp = await fetch("/api/recipes/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantSlug, recipes: toImport }),
+      });
+      const data = await resp.json();
+      if (data.success) {
+        toast.success(`Imported ${data.imported} recipes${data.skipped > 0 ? ` (${data.skipped} duplicates skipped)` : ""}`);
+        setExtractedRecipes(null);
+        setShowUpload(false);
+        refetch();
+      } else {
+        toast.error(data.error || "Import failed");
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Import failed");
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const toggleRecipe = (idx: number) => {
+    setSelectedRecipes((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx); else next.add(idx);
+      return next;
+    });
+  };
 
   const { data: rawRecipes = [], refetch } = trpc.barRecipes.list.useQuery(
     { restaurantSlug }, { enabled: !!restaurantSlug }
@@ -482,13 +558,7 @@ export default function BarRecipesPage() {
     [recipes]
   );
 
-  if (restaurantSlug !== "tipsy-taco") {
-    return (
-      <div className="p-8 max-w-lg">
-        <p className="text-sm text-muted-foreground">Bar section is available for Tipsy Taco only.</p>
-      </div>
-    );
-  }
+
 
   return (
     <div className="p-6 max-w-4xl">
@@ -498,14 +568,113 @@ export default function BarRecipesPage() {
           <div>
             <h1 className="text-2xl font-bold text-foreground">Bar Recipes</h1>
             <p className="text-muted-foreground text-sm">
-              Tipsy Taco — {recipes.length} recipe{recipes.length !== 1 ? "s" : ""}
+              {restaurantSlug === "sangrias" ? "Sangrias" : "Tipsy Taco"} — {recipes.length} recipe{recipes.length !== 1 ? "s" : ""}
             </p>
           </div>
         </div>
-        <Button onClick={() => { setEditRecipe(null); setShowForm(true); }}>
-          <Plus className="w-4 h-4 mr-1.5" /> New Recipe
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setShowUpload(!showUpload)}>
+            <Upload className="w-4 h-4 mr-1.5" /> Import from Document
+          </Button>
+          <Button onClick={() => { setEditRecipe(null); setShowForm(true); }}>
+            <Plus className="w-4 h-4 mr-1.5" /> New Recipe
+          </Button>
+        </div>
       </div>
+
+      {/* Recipe Document Upload Panel */}
+      {showUpload && (
+        <Card className="mb-5 border-amber-200 bg-amber-50/50">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <FileUp className="w-5 h-5 text-amber-600" />
+                <h3 className="font-semibold text-foreground">Import Recipes from Document</h3>
+              </div>
+              <button onClick={() => { setShowUpload(false); setExtractedRecipes(null); }}
+                className="text-muted-foreground hover:text-foreground">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-sm text-muted-foreground mb-3">
+              Upload a recipe document (PDF, image, or text file) and AI will extract the recipes automatically.
+              You can then review and select which ones to import.
+            </p>
+            {!extractedRecipes && (
+              <div className="flex items-center gap-3">
+                <input ref={fileInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.txt,.csv"
+                  onChange={handleFileUpload} className="hidden" />
+                <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                  {uploading ? <><Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> Extracting recipes...</>
+                    : <><FileUp className="w-4 h-4 mr-1.5" /> Choose File</>}
+                </Button>
+                <span className="text-xs text-muted-foreground">PDF, images, or text files up to 16MB</span>
+              </div>
+            )}
+            {extractedRecipes && (
+              <div className="space-y-3">
+                {extractionNotes && (
+                  <div className="p-2 bg-blue-50 border border-blue-200 rounded text-xs text-blue-800">
+                    <strong>AI Notes:</strong> {extractionNotes}
+                  </div>
+                )}
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">{extractedRecipes.length} recipes found — select which to import:</span>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setSelectedRecipes(new Set(extractedRecipes.map((_, i) => i)))}>
+                      Select All
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setSelectedRecipes(new Set())}>
+                      Deselect All
+                    </Button>
+                  </div>
+                </div>
+                <div className="max-h-64 overflow-y-auto space-y-1.5 border border-border rounded-lg p-2 bg-background">
+                  {extractedRecipes.map((recipe, idx) => (
+                    <div key={idx}
+                      className={`flex items-start gap-2 p-2 rounded cursor-pointer transition-colors ${
+                        selectedRecipes.has(idx) ? "bg-amber-50 border border-amber-200" : "hover:bg-muted border border-transparent"
+                      }`}
+                      onClick={() => toggleRecipe(idx)}>
+                      <div className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                        selectedRecipes.has(idx) ? "bg-amber-600 border-amber-600 text-white" : "border-border"
+                      }`}>
+                        {selectedRecipes.has(idx) && <Check className="w-3 h-3" />}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-sm">{recipe.name}</span>
+                          {recipe.category && (
+                            <span className="text-xs bg-muted text-muted-foreground rounded-full px-2 py-0.5">{recipe.category}</span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {recipe.ingredients?.map((ing: any, i: number) => (
+                            <span key={i} className={`text-xs rounded-full px-1.5 py-0.5 ${
+                              ing.isSpirit ? "bg-amber-100 text-amber-800" : "bg-gray-100 text-gray-600"
+                            }`}>
+                              {ing.quantity} {ing.unit} {ing.ingredientName}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <Button onClick={handleImportSelected} disabled={importing || selectedRecipes.size === 0}>
+                    {importing ? <><Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> Importing...</>
+                      : <><Check className="w-4 h-4 mr-1.5" /> Import {selectedRecipes.size} Recipe{selectedRecipes.size !== 1 ? "s" : ""}</>}
+                  </Button>
+                  <Button variant="outline" onClick={() => { setExtractedRecipes(null); }}>
+                    Upload Different File
+                  </Button>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Toast integration notice */}
       <div className="mb-5 p-3 bg-blue-50 border border-blue-200 rounded-lg flex items-start gap-2">
