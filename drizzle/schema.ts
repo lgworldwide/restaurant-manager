@@ -680,3 +680,49 @@ export const salesDataEntries = mysqlTable("sales_data_entries", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 export type SalesDataEntry = typeof salesDataEntries.$inferSelect;
+
+
+// ─── Vendor Contacts ─────────────────────────────────────────────────────────
+export const vendorContacts = mysqlTable("vendor_contacts", {
+  id: int("id").autoincrement().primaryKey(),
+  vendorName: varchar("vendorName", { length: 200 }).notNull(),
+  repName: varchar("repName", { length: 200 }),
+  repPhone: varchar("repPhone", { length: 50 }),
+  repEmail: varchar("repEmail", { length: 200 }),
+  companyWebsite: varchar("companyWebsite", { length: 500 }),
+  accountNumber: varchar("accountNumber", { length: 100 }),
+  deliveryDays: json("deliveryDays").$type<string[]>(),
+  notes: text("notes"),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type VendorContact = typeof vendorContacts.$inferSelect;
+
+// ─── Delivery Receivings ─────────────────────────────────────────────────────
+export const deliveryReceivings = mysqlTable("delivery_receivings", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }).notNull(),
+  vendorName: varchar("vendorName", { length: 200 }).notNull(),
+  deliveryDate: timestamp("deliveryDate").notNull(),
+  receivedByUserId: int("receivedByUserId"),
+  receivedByName: varchar("receivedByName", { length: 200 }),
+  status: varchar("status", { length: 30 }).notNull().default("complete"), // complete, partial, issue
+  notes: text("notes"),
+  photoUrls: json("photoUrls").$type<string[]>(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type DeliveryReceiving = typeof deliveryReceivings.$inferSelect;
+
+export const deliveryReceivingItems = mysqlTable("delivery_receiving_items", {
+  id: int("id").autoincrement().primaryKey(),
+  deliveryReceivingId: int("deliveryReceivingId").notNull(),
+  itemName: varchar("itemName", { length: 255 }).notNull(),
+  orderedQuantity: decimal("orderedQuantity", { precision: 10, scale: 2 }),
+  receivedQuantity: decimal("receivedQuantity", { precision: 10, scale: 2 }),
+  isDamaged: boolean("isDamaged").default(false).notNull(),
+  storageLocation: varchar("storageLocation", { length: 100 }),
+  notes: text("notes"),
+});
+export type DeliveryReceivingItem = typeof deliveryReceivingItems.$inferSelect;

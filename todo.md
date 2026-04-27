@@ -241,35 +241,81 @@
 - [x] sales_data_entries table: id, restaurantSlug, date, itemId, quantitySold, source (manual/toast)
 
 ### Server Procedures
-- [ ] inventory.list, inventory.create, inventory.update, inventory.delete, inventory.getById
-- [ ] inventory.recordCount, inventory.getCountHistory, inventory.getCountsByDate
-- [ ] vendors.listRebatePrograms, vendors.createRebateProgram, vendors.updateRebateProgram
-- [ ] vendors.listVolumeIncentives, vendors.createVolumeIncentive, vendors.updateVolumeIncentive
-- [ ] vendors.listTieredPricing, vendors.createTieredPricing, vendors.updateTieredPricing
-- [ ] vendors.listPromotionalDeals, vendors.createPromotionalDeal, vendors.updatePromotionalDeal
-- [ ] vendors.listMinimumRequirements, vendors.updateMinimumRequirements
-- [ ] orders.generateSuggestedOrder (smart order generation with rebate/incentive optimization)
-- [ ] cogs.recordEntry, cogs.getVarianceReport, cogs.getMonthlyTrends
-- [ ] sales.recordManualEntry, sales.listByRestaurant
-- [ ] vendors.getSpendDashboard, vendors.getSpendByVendor, vendors.getPriceTrends
+- [x] inventory.list, inventory.create, inventory.update, inventory.delete, inventory.getById
+- [x] inventory.recordCount, inventory.getCountHistory, inventory.getCountsByDate
+- [x] vendors.listRebatePrograms, vendors.createRebateProgram, vendors.updateRebateProgram
+- [x] vendors.listVolumeIncentives, vendors.createVolumeIncentive, vendors.updateVolumeIncentive
+- [x] vendors.listTieredPricing, vendors.createTieredPricing, vendors.updateTieredPricing
+- [x] vendors.listPromotionalDeals, vendors.createPromotionalDeal, vendors.updatePromotionalDeal
+- [x] vendors.listMinimumRequirements, vendors.updateMinimumRequirements
+- [x] orders.generateSuggestedOrder (smart order generation with rebate/incentive optimization)
+- [x] cogs.recordEntry, cogs.getVarianceReport, cogs.getMonthlyTrends
+- [x] sales.recordManualEntry, sales.listByRestaurant
+- [x] vendors.getSpendDashboard, vendors.getSpendByVendor, vendors.getPriceTrends
 
 ### UI Pages
-- [ ] InventoryPage: master inventory list, par/reorder indicators, quick count button
-- [ ] InventoryCountPage: mobile-friendly count interface, color-coded par levels, count history
-- [ ] VendorProgramsPage: manage rebates, volume incentives, tiered pricing, promos, minimums
-- [ ] SmartOrderSuggestionsPage: suggested orders with optimization intelligence, rebate threshold nudging, volume incentive alerts
-- [ ] COGSTrackingPage: variance reports, theoretical vs actual usage, cost trends
-- [ ] VendorSpendDashboard: spend per vendor, price trends, rebate/incentive earnings, charts
+- [x] InventoryPage: master inventory list, par/reorder indicators, quick count button
+- [x] InventoryCountPage: mobile-friendly count interface, color-coded par levels, count history
+- [x] VendorProgramsPage: manage rebates, volume incentives, tiered pricing, promos, minimums
+- [x] SmartOrderSuggestionsPage: suggested orders with optimization intelligence, rebate threshold nudging, volume incentive alerts
+- [x] COGSTrackingPage: variance reports, theoretical vs actual usage, cost trends
+- [x] VendorSpendDashboard: spend per vendor, price trends, rebate/incentive earnings, charts
 
 ### Delivery Schedule Integration
-- [ ] Set Monday as default liquor order day for both Sangrias and Tipsy Taco
-- [ ] Wire liquor/bar items to use Monday delivery schedule in order generation
+- [x] Set Monday as default liquor order day for both Sangrias and Tipsy Taco
+- [x] Wire liquor/bar items to use Monday delivery schedule in order generation
 
 ### Navigation & Integration
-- [ ] Add Inventory nav section to sidebar for both restaurants
-- [ ] Wire all routes in App.tsx
-- [ ] Seed inventory items from existing food items + bar items
+- [x] Add Inventory nav section to sidebar for both restaurants
+- [x] Wire all routes in App.tsx
+- [x] Seed inventory items from existing food items + bar items
 
 ### Deploy
-- [ ] Save checkpoint
-- [ ] Deploy to production
+- [x] Save checkpoint
+- [x] Deploy to production
+
+## Big Round 2 — Chunk 1
+
+### Sidebar Reorganization
+- [x] Reorder sidebar: Top section (Dashboard, Item List, Orders)
+- [x] New VENDORS category grouping (Enter Prices, Price Comparison, Price History, Vendor Contacts, Vendor Programs)
+- [x] Move Vendor Programs from INVENTORY to VENDORS section
+- [x] INVENTORY category (Inventory, Inventory Count, Smart Orders, COGS & Variance, Vendor Spend Dashboard, Delivery Schedule, Delivery Receiving)
+- [x] BAR, CATERING, EMPLOYEES sections remain same
+- [x] Apply new sidebar order to both Sangrias and Tipsy Taco
+
+### Dashboard Overhaul — Remote Control Center
+- [x] Orders & Inventory section: items below par, pending orders, delivery confirmations needed, COGS alerts
+- [x] Employees section: staffing overview with team count, schedule, performance links
+- [x] Catering & Weddings section: accessible via quick actions
+- [x] Operations section: quick actions for all key operations
+- [x] Vendors section: vendor count, spend dashboard link, vendor contacts quick action
+- [x] Bar section: bar dashboard quick action link
+- [x] Color-coded status indicators (green/yellow/red)
+- [x] Mobile-friendly card layout for phone glancing
+
+### COGS & Variance Upgrade
+- [x] Toast CSV Upload: parse weekly Toast POS sales report
+- [x] Calculate theoretical usage from Toast sales data
+- [x] Inventory Count Comparison: theoretical vs actual variance
+- [x] AI Analysis: OpenAI API to analyze variance and flag suspicious patterns
+- [x] Trend Tracking: COGS percentage over time (weekly/monthly charts)
+- [x] Category Breakdown: COGS by category (food, liquor, beer, supplies)
+
+### Delivery Receiving (NEW PAGE)
+- [x] DB: delivery_receivings table (id, restaurantSlug, vendorName, deliveryDate, receivedBy, status, notes, photoUrls JSON, createdAt)
+- [x] DB: delivery_receiving_items table (id, deliveryReceivingId, itemName, orderedQuantity, receivedQuantity, isDamaged, storageLocation, notes)
+- [x] Server: CRUD procedures for delivery receiving
+- [x] UI: Delivery Receiving page — confirm full/partial delivery, quantity discrepancies, damage flags, optional photo upload, storage location
+- [x] Vendor options: Sysco, PFG, Greco, Martin Bros, Amazon, WebstaurantStore, beer distributors, liquor distributors, Other
+- [x] Timestamp and who received the delivery
+
+### Vendor Contacts (NEW PAGE)
+- [x] DB: vendor_contacts table (id, vendorName, repName, repPhone, repEmail, companyWebsite, accountNumber, deliveryDays JSON, notes, restaurantSlug, createdAt, updatedAt)
+- [x] Server: CRUD procedures for vendor contacts
+- [x] UI: Vendor Contacts page — editable list of all vendor contacts with rep info, account numbers, delivery days
+- [x] Pre-seed: Sysco, PFG, Greco & Sons, Martin Brothers, beer distributors, liquor distributors, Amazon, WebstaurantStore
+
+### Deploy
+- [x] Save checkpoint
+- [x] Deploy to production

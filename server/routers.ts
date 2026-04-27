@@ -36,9 +36,13 @@ import { runSeed } from "./seed";
 import { getDb } from "./db";
 import { runOptimization } from "./optimization";
 import { inventoryRouter } from "./inventoryRouter";
+import { vendorContactsRouter } from "./vendorContactsRouter";
+import { deliveryReceivingRouter } from "./deliveryReceivingRouter";
 
 export const appRouter = router({
   system: systemRouter,
+  vendorContacts: vendorContactsRouter,
+  deliveryReceiving: deliveryReceivingRouter,
 
   auth: router({
     me: publicProcedure.query((opts) => {

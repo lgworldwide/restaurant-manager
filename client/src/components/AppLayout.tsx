@@ -6,6 +6,7 @@ import {
   UtensilsCrossed, Menu, X, TrendingUp, ListOrdered, Wine, BookOpen, GraduationCap,
   Truck, ClipboardList, Navigation, Users, ClipboardCheck, Trophy,
   LogOut, User, KeyRound, Shield, ShoppingCart, Percent,
+  Building2, Contact, PackageCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -34,22 +35,38 @@ function getNavItems(slug: string, role: UserRole): NavItem[] {
     ];
   }
 
-  // Owner/Admin/Manager: full nav
+  // Owner/Admin/Manager: full nav — reorganized for Chunk 1
   const items: NavItem[] = [
+    // Top section (most used)
     { label: "Dashboard", href: `/restaurant/${slug}`, icon: LayoutDashboard },
     { label: "Item List", href: `/restaurant/${slug}/items`, icon: Package },
     { label: "Orders", href: `/restaurant/${slug}/orders`, icon: ListOrdered },
-    { label: "Enter Prices", href: `/restaurant/${slug}/prices`, icon: DollarSign },
+
+    // Vendors section
+    { label: "Enter Prices", href: `/restaurant/${slug}/prices`, icon: DollarSign, section: "Vendors" },
     { label: "Price Comparison", href: `/restaurant/${slug}/comparison`, icon: BarChart3 },
     { label: "Price History", href: `/restaurant/${slug}/history`, icon: TrendingUp },
+    { label: "Full Vendor List", href: `/restaurant/${slug}/vendors`, icon: Building2 },
+    { label: "Vendor Programs", href: `/restaurant/${slug}/inventory/vendor-programs`, icon: Percent },
+    { label: "Vendor Contacts", href: `/restaurant/${slug}/vendor-contacts`, icon: Contact },
+
+    // Inventory section
+    { label: "Inventory", href: `/restaurant/${slug}/inventory`, icon: Package, section: "Inventory" },
+    { label: "Inventory Count", href: `/restaurant/${slug}/inventory/count`, icon: ClipboardCheck },
+    { label: "Smart Orders", href: `/restaurant/${slug}/inventory/smart-orders`, icon: ShoppingCart },
+    { label: "COGS & Variance", href: `/restaurant/${slug}/inventory/cogs`, icon: TrendingUp },
+    { label: "Vendor Spend", href: `/restaurant/${slug}/inventory/vendor-spend`, icon: DollarSign },
     { label: "Delivery Schedule", href: `/restaurant/${slug}/schedule`, icon: Calendar },
+    { label: "Delivery Receiving", href: `/restaurant/${slug}/inventory/delivery-receiving`, icon: PackageCheck },
   ];
+
   // Bar section — available for BOTH restaurants
   items.push({ label: "Bar Dashboard", href: `/restaurant/${slug}/bar`, icon: Wine, section: "Bar" });
   items.push({ label: "Catalog", href: `/restaurant/${slug}/bar/catalog`, icon: Package });
   items.push({ label: "Recipes", href: `/restaurant/${slug}/bar/recipes`, icon: BookOpen });
   items.push({ label: "Tequila Profiles", href: `/restaurant/${slug}/bar/tequila-profiles`, icon: GraduationCap });
 
+  // Catering section — Sangrias only
   if (slug === "sangrias") {
     items.push({ label: "Inventory", href: `/restaurant/${slug}/catering/inventory`, icon: Package, section: "Catering" });
     items.push({ label: "Packing Lists", href: `/restaurant/${slug}/catering/packing-lists`, icon: ClipboardList });
@@ -57,12 +74,6 @@ function getNavItems(slug: string, role: UserRole): NavItem[] {
     items.push({ label: "Operations Map", href: `/restaurant/${slug}/catering/operations-map`, icon: Navigation });
   }
 
-  // Inventory Tracking section — available for BOTH restaurants
-  items.push({ label: "Inventory", href: `/restaurant/${slug}/inventory`, icon: Package, section: "Inventory" });
-  items.push({ label: "Smart Orders", href: `/restaurant/${slug}/inventory/smart-orders`, icon: ShoppingCart });
-  items.push({ label: "Vendor Programs", href: `/restaurant/${slug}/inventory/vendor-programs`, icon: Percent });
-  items.push({ label: "COGS & Variance", href: `/restaurant/${slug}/inventory/cogs`, icon: TrendingUp });
-  items.push({ label: "Vendor Spend", href: `/restaurant/${slug}/inventory/vendor-spend`, icon: DollarSign });
   // Employees section — available for both restaurants
   items.push({ label: "Team", href: `/restaurant/${slug}/employees`, icon: Users, section: "Employees" });
   items.push({ label: "Performance", href: `/restaurant/${slug}/employees/performance`, icon: ClipboardCheck });
