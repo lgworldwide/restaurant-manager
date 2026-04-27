@@ -445,3 +445,10 @@
 - [x] Keep pipeline/filter tabs (All, Upcoming, Inquiry, Consultation, etc.) below the map
 - [x] Map and list should stay in sync — date filter bar on map controls which pins are shown
 - [x] Save checkpoint and deploy
+
+## Wedding Hub Map Glitch Fix
+
+- [x] Cache geocoded lat/lng so addresses aren't re-geocoded on every render
+- [x] Stabilize useCallback/useEffect dependencies so markers only rebuild when wedding data or date filter actually changes
+- [x] Prevent the map from re-initializing on every parent re-render
+- [x] Save checkpoint and deploy

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useParams } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -380,57 +380,74 @@ function WeddingMapTab({ weddings, dateFilter, onDateFilterChange, onWeddingClic
   const mapRef = useRef<google.maps.Map | null>(null);
   const markersRef = useRef<google.maps.marker.AdvancedMarkerElement[]>([]);
   const infoWindowRef = useRef<google.maps.InfoWindow | null>(null);
-  const [popup, setPopup] = useState<any | null>(null);
+  // Cache geocoded coordinates keyed by address string so we never re-geocode the same address
+  const geocacheRef = useRef<Map<string, { lat: number; lng: number }>>(new Map());
   const [geocoding, setGeocoding] = useState(false);
+  const buildingRef = useRef(false);
 
-  const filtered = filterByDate(weddings, dateFilter);
-  const withAddress = filtered.filter(w => w.venueAddress || w.venueName);
-  const withoutAddress = filtered.filter(w => !w.venueAddress && !w.venueName);
+  // Stable key representing the current set of weddings + filter — only rebuild when this changes
+  const filteredKey = useMemo(() => {
+    const filtered = filterByDate(weddings, dateFilter);
+    return filtered.map(w => `${w.id}:${w.pipelineStage}:${w.paymentStatus}:${w.venueAddress || w.venueName || ""}`).join("|");
+  }, [weddings, dateFilter]);
 
-  const buildMarkers = useCallback(async (map: google.maps.Map) => {
+  const filtered = useMemo(() => filterByDate(weddings, dateFilter), [weddings, dateFilter]);
+  const withAddress = useMemo(() => filtered.filter((w: any) => w.venueAddress || w.venueName), [filtered]);
+  const withoutAddress = useMemo(() => filtered.filter((w: any) => !w.venueAddress && !w.venueName), [filtered]);
+
+  // Stable click handler ref so it never causes effect re-runs
+  const onWeddingClickRef = useRef(onWeddingClick);
+  useEffect(() => { onWeddingClickRef.current = onWeddingClick; }, [onWeddingClick]);
+
+  // Expose click handler to info window HTML — stable, never re-registers
+  useEffect(() => {
+    (window as any).__weddingMapClick = (id: number) => onWeddingClickRef.current(id);
+    return () => { delete (window as any).__weddingMapClick; };
+  }, []);
+
+  const buildMarkers = useCallback(async (map: google.maps.Map, items: any[]) => {
+    if (buildingRef.current) return; // prevent concurrent builds
+    buildingRef.current = true;
+
     // Clear old markers
     markersRef.current.forEach(m => { m.map = null; });
     markersRef.current = [];
     if (infoWindowRef.current) infoWindowRef.current.close();
 
-    if (withAddress.length === 0) return;
+    if (items.length === 0) { buildingRef.current = false; return; }
 
     setGeocoding(true);
     const geocoder = new window.google.maps.Geocoder();
     const bounds = new window.google.maps.LatLngBounds();
 
-    for (const w of withAddress) {
+    for (const w of items) {
       const address = w.venueAddress || w.venueName;
       try {
-        const result = await new Promise<google.maps.GeocoderResult | null>((resolve) => {
-          geocoder.geocode({ address }, (results, status) => {
-            resolve(status === "OK" && results?.[0] ? results[0] : null);
+        // Use cached coordinates if available
+        let latLng: { lat: number; lng: number } | null = geocacheRef.current.get(address) || null;
+
+        if (!latLng) {
+          const result = await new Promise<google.maps.GeocoderResult | null>((resolve) => {
+            geocoder.geocode({ address }, (results, status) => {
+              resolve(status === "OK" && results?.[0] ? results[0] : null);
+            });
           });
-        });
+          if (!result) continue;
+          latLng = { lat: result.geometry.location.lat(), lng: result.geometry.location.lng() };
+          geocacheRef.current.set(address, latLng);
+        }
 
-        if (!result) continue;
-
-        const pos = result.geometry.location;
+        const pos = new window.google.maps.LatLng(latLng.lat, latLng.lng);
         bounds.extend(pos);
 
         const stageColor = PIN_COLORS[w.pipelineStage] || "#6b7280";
         const payInfo = PAYMENT_STATUSES.find(p => p.value === w.paymentStatus);
         const stageInfo = PIPELINE_STAGES.find(s => s.value === w.pipelineStage);
 
-        // Custom pin element
         const pin = document.createElement("div");
-        pin.style.cssText = `
-          background: ${stageColor};
-          border: 2px solid white;
-          border-radius: 50% 50% 50% 0;
-          transform: rotate(-45deg);
-          width: 28px; height: 28px;
-          box-shadow: 0 2px 6px rgba(0,0,0,0.3);
-          cursor: pointer;
-          display: flex; align-items: center; justify-content: center;
-        `;
+        pin.style.cssText = `background:${stageColor};border:2px solid white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:28px;height:28px;box-shadow:0 2px 6px rgba(0,0,0,0.3);cursor:pointer;display:flex;align-items:center;justify-content:center;`;
         const inner = document.createElement("div");
-        inner.style.cssText = "transform: rotate(45deg); color: white; font-size: 12px; font-weight: bold;";
+        inner.style.cssText = "transform:rotate(45deg);color:white;font-size:12px;font-weight:bold;";
         inner.textContent = "♥";
         pin.appendChild(inner);
 
@@ -441,34 +458,30 @@ function WeddingMapTab({ weddings, dateFilter, onDateFilterChange, onWeddingClic
           content: pin,
         });
 
+        // Capture w in closure at this point
+        const wSnap = w;
         marker.addListener("click", () => {
-          setPopup(w);
-
           if (!infoWindowRef.current) {
             infoWindowRef.current = new window.google.maps.InfoWindow();
           }
-
-          const coupleName = w.brideName && w.groomName
-            ? `${w.brideName} & ${w.groomName}`
-            : w.brideName || w.groomName || "Wedding";
-
+          const coupleName = wSnap.brideName && wSnap.groomName
+            ? `${wSnap.brideName} & ${wSnap.groomName}`
+            : wSnap.brideName || wSnap.groomName || "Wedding";
           const content = `
-            <div style="font-family: system-ui, sans-serif; min-width: 220px; max-width: 280px; padding: 4px;">
-              <div style="font-weight: 700; font-size: 15px; margin-bottom: 6px; color: #111;">💍 ${coupleName}</div>
-              <div style="font-size: 13px; color: #555; margin-bottom: 3px;">📅 ${new Date(w.weddingDate).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}${w.weddingTime ? " · " + w.weddingTime : ""}</div>
-              ${w.guestCount ? `<div style="font-size: 13px; color: #555; margin-bottom: 3px;">👥 ${w.guestCount} guests</div>` : ""}
-              ${w.venueName ? `<div style="font-size: 13px; color: #555; margin-bottom: 3px;">📍 ${w.venueName}</div>` : ""}
-              ${w.venueAddress ? `<div style="font-size: 12px; color: #888; margin-bottom: 6px;">${w.venueAddress}</div>` : ""}
-              <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px;">
-                <span style="background: ${stageColor}22; color: ${stageColor}; border: 1px solid ${stageColor}44; border-radius: 4px; padding: 2px 6px; font-size: 11px; font-weight: 600;">${stageInfo?.label || w.pipelineStage}</span>
-                <span style="background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; border-radius: 4px; padding: 2px 6px; font-size: 11px;">${payInfo?.label || w.paymentStatus}</span>
+            <div style="font-family:system-ui,sans-serif;min-width:220px;max-width:280px;padding:4px;">
+              <div style="font-weight:700;font-size:15px;margin-bottom:6px;color:#111;">💍 ${coupleName}</div>
+              <div style="font-size:13px;color:#555;margin-bottom:3px;">📅 ${new Date(wSnap.weddingDate).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",year:"numeric"})}${wSnap.weddingTime ? " · " + wSnap.weddingTime : ""}</div>
+              ${wSnap.guestCount ? `<div style="font-size:13px;color:#555;margin-bottom:3px;">👥 ${wSnap.guestCount} guests</div>` : ""}
+              ${wSnap.venueName ? `<div style="font-size:13px;color:#555;margin-bottom:3px;">📍 ${wSnap.venueName}</div>` : ""}
+              ${wSnap.venueAddress ? `<div style="font-size:12px;color:#888;margin-bottom:6px;">${wSnap.venueAddress}</div>` : ""}
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                <span style="background:${stageColor}22;color:${stageColor};border:1px solid ${stageColor}44;border-radius:4px;padding:2px 6px;font-size:11px;font-weight:600;">${stageInfo?.label || wSnap.pipelineStage}</span>
+                <span style="background:#f3f4f6;color:#374151;border:1px solid #e5e7eb;border-radius:4px;padding:2px 6px;font-size:11px;">${payInfo?.label || wSnap.paymentStatus}</span>
               </div>
-              ${w.contactName ? `<div style="font-size: 12px; color: #555;">👤 ${w.contactName}${w.contactPhone ? " · " + w.contactPhone : ""}</div>` : ""}
-              ${w.totalAmount ? `<div style="font-size: 12px; color: #555; margin-top: 3px;">💰 $${Number(w.totalAmount).toLocaleString()}${w.depositAmount ? " (deposit: $" + Number(w.depositAmount).toLocaleString() + ")" : ""}</div>` : ""}
-              <button onclick="window.__weddingMapClick(${w.id})" style="margin-top: 8px; width: 100%; background: #ec4899; color: white; border: none; border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer;">View Full Details →</button>
-            </div>
-          `;
-
+              ${wSnap.contactName ? `<div style="font-size:12px;color:#555;">👤 ${wSnap.contactName}${wSnap.contactPhone ? " · " + wSnap.contactPhone : ""}</div>` : ""}
+              ${wSnap.totalAmount ? `<div style="font-size:12px;color:#555;margin-top:3px;">💰 $${Number(wSnap.totalAmount).toLocaleString()}${wSnap.depositAmount ? " (deposit: $" + Number(wSnap.depositAmount).toLocaleString() + ")" : ""}</div>` : ""}
+              <button onclick="window.__weddingMapClick(${wSnap.id})" style="margin-top:8px;width:100%;background:#ec4899;color:white;border:none;border-radius:6px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;">View Full Details →</button>
+            </div>`;
           infoWindowRef.current!.setContent(content);
           infoWindowRef.current!.open({ anchor: marker, map });
         });
@@ -480,6 +493,7 @@ function WeddingMapTab({ weddings, dateFilter, onDateFilterChange, onWeddingClic
     }
 
     setGeocoding(false);
+    buildingRef.current = false;
 
     if (markersRef.current.length > 0) {
       if (markersRef.current.length === 1) {
@@ -489,18 +503,16 @@ function WeddingMapTab({ weddings, dateFilter, onDateFilterChange, onWeddingClic
         map.fitBounds(bounds, 60);
       }
     }
-  }, [withAddress]);
+  }, []); // stable — no deps, uses refs and closure snapshots
 
-  // Expose click handler to info window HTML
+  // Rebuild markers only when the filtered wedding set actually changes
+  const prevKeyRef = useRef("");
   useEffect(() => {
-    (window as any).__weddingMapClick = onWeddingClick;
-    return () => { delete (window as any).__weddingMapClick; };
-  }, [onWeddingClick]);
-
-  // Rebuild markers when filter changes and map is ready
-  useEffect(() => {
-    if (mapRef.current) buildMarkers(mapRef.current);
-  }, [buildMarkers]);
+    if (!mapRef.current) return;
+    if (filteredKey === prevKeyRef.current) return; // nothing changed
+    prevKeyRef.current = filteredKey;
+    buildMarkers(mapRef.current, withAddress);
+  }, [filteredKey, withAddress, buildMarkers]);
 
   return (
     <div className="space-y-4">
@@ -566,7 +578,7 @@ function WeddingMapTab({ weddings, dateFilter, onDateFilterChange, onWeddingClic
           initialZoom={6}
           onMapReady={(map) => {
             mapRef.current = map;
-            buildMarkers(map);
+            buildMarkers(map, withAddress);
           }}
         />
       </div>
