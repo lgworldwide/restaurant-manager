@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useParams } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -10,11 +10,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MapView } from "@/components/Map";
 import { toast } from "sonner";
 import {
   Heart, Calendar, Users, DollarSign, MapPin, Phone, Mail,
   Plus, Edit, Trash2, ChevronRight, ArrowLeft, Upload, FileText,
-  Image, AlertTriangle, CheckCircle2, Clock, User,
+  Image, AlertTriangle, CheckCircle2, Clock, User, Map,
 } from "lucide-react";
 
 const PIPELINE_STAGES = [
@@ -35,6 +36,46 @@ const PAYMENT_STATUSES = [
   { value: "overdue", label: "Overdue", color: "bg-red-100 text-red-700" },
 ];
 
+const PIN_COLORS: Record<string, string> = {
+  inquiry: "#3b82f6",
+  consultation: "#a855f7",
+  proposal: "#6366f1",
+  contract: "#f59e0b",
+  planning: "#06b6d4",
+  event_day: "#22c55e",
+  follow_up: "#6b7280",
+};
+
+const DATE_FILTER_OPTIONS = [
+  { value: "all", label: "All Upcoming" },
+  { value: "this_week", label: "This Week" },
+  { value: "this_month", label: "This Month" },
+  { value: "next_3_months", label: "Next 3 Months" },
+  { value: "past", label: "Past Events" },
+];
+
+function filterByDate(weddings: any[], filter: string): any[] {
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return weddings.filter((w) => {
+    const d = new Date(w.weddingDate);
+    if (filter === "this_week") {
+      const end = new Date(startOfToday); end.setDate(end.getDate() + 7);
+      return d >= startOfToday && d < end;
+    }
+    if (filter === "this_month") {
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    }
+    if (filter === "next_3_months") {
+      const end = new Date(startOfToday); end.setMonth(end.getMonth() + 3);
+      return d >= startOfToday && d < end;
+    }
+    if (filter === "past") return d < startOfToday;
+    // "all" = all upcoming
+    return d >= startOfToday;
+  });
+}
+
 export default function WeddingHubPage() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug || "sangrias";
@@ -44,6 +85,8 @@ export default function WeddingHubPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   const [form, setForm] = useState<any>({});
+  const [mapDateFilter, setMapDateFilter] = useState("all");
+  const [mapPopup, setMapPopup] = useState<any | null>(null);
 
   const weddingList = trpc.weddings.list.useQuery({ restaurantSlug: slug });
   const pipeline = trpc.weddings.getPipelineSummary.useQuery({ restaurantSlug: slug });
@@ -79,39 +122,51 @@ export default function WeddingHubPage() {
           <Button variant="outline" size="sm" onClick={() => { setForm({ ...w, weddingDate: new Date(w.weddingDate).toISOString().split("T")[0] }); setShowEdit(true); }}>
             <Edit className="w-4 h-4 mr-1" /> Edit
           </Button>
-          <Button variant="outline" size="sm" className="text-red-600" onClick={() => { if (confirm("Delete this wedding?")) deleteMut.mutate({ id: w.id }); }}>
+          <Button variant="destructive" size="sm" onClick={() => { if (confirm("Delete this wedding?")) deleteMut.mutate({ id: w.id }); }}>
             <Trash2 className="w-4 h-4" />
           </Button>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm">Event Details</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base flex items-center gap-2"><Calendar className="w-4 h-4" /> Event Details</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <div className="flex justify-between"><span className="text-muted-foreground">Date</span><span>{new Date(w.weddingDate).toLocaleDateString()}</span></div>
-              {w.weddingTime && <div className="flex justify-between"><span className="text-muted-foreground">Time</span><span>{w.weddingTime}</span></div>}
-              {w.guestCount && <div className="flex justify-between"><span className="text-muted-foreground">Guests</span><span>{w.guestCount}</span></div>}
-              <div className="flex justify-between"><span className="text-muted-foreground">Stage</span><Badge className={stageInfo?.color}>{stageInfo?.label}</Badge></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Payment</span><Badge className={payInfo?.color}>{payInfo?.label}</Badge></div>
-              {w.totalAmount && <div className="flex justify-between"><span className="text-muted-foreground">Total</span><span>${Number(w.totalAmount).toLocaleString()}</span></div>}
-              {w.depositAmount && <div className="flex justify-between"><span className="text-muted-foreground">Deposit</span><span>${Number(w.depositAmount).toLocaleString()}</span></div>}
+              <div><span className="text-muted-foreground">Date:</span> {new Date(w.weddingDate).toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</div>
+              {w.weddingTime && <div><span className="text-muted-foreground">Time:</span> {w.weddingTime}</div>}
+              {w.guestCount && <div><span className="text-muted-foreground">Guests:</span> {w.guestCount}</div>}
+              <div className="flex gap-2 mt-2">
+                <Badge className={stageInfo?.color}>{stageInfo?.label}</Badge>
+                <Badge className={payInfo?.color}>{payInfo?.label}</Badge>
+              </div>
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm">Contact Info</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base flex items-center gap-2"><User className="w-4 h-4" /> Contact</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">
-              {w.contactName && <div className="flex items-center gap-2"><User className="w-4 h-4 text-muted-foreground" />{w.contactName}</div>}
-              {w.contactPhone && <div className="flex items-center gap-2"><Phone className="w-4 h-4 text-muted-foreground" />{w.contactPhone}</div>}
-              {w.contactEmail && <div className="flex items-center gap-2"><Mail className="w-4 h-4 text-muted-foreground" />{w.contactEmail}</div>}
-              {w.venueName && (
-                <>
-                  <div className="border-t pt-2 mt-2 font-medium">Venue</div>
-                  <div className="flex items-center gap-2"><MapPin className="w-4 h-4 text-muted-foreground" />{w.venueName}</div>
-                  {w.venueContactName && <div className="text-muted-foreground ml-6">{w.venueContactName}</div>}
-                  {w.venuePhone && <div className="flex items-center gap-2 ml-6"><Phone className="w-3 h-3" />{w.venuePhone}</div>}
-                  {w.venueAddress && <div className="text-muted-foreground ml-6 text-xs">{w.venueAddress}</div>}
-                </>
+              {w.contactName && <div><span className="text-muted-foreground">Name:</span> {w.contactName}</div>}
+              {w.contactPhone && <div className="flex items-center gap-1"><Phone className="w-3 h-3 text-muted-foreground" /> {w.contactPhone}</div>}
+              {w.contactEmail && <div className="flex items-center gap-1"><Mail className="w-3 h-3 text-muted-foreground" /> {w.contactEmail}</div>}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle className="text-base flex items-center gap-2"><MapPin className="w-4 h-4" /> Venue</CardTitle></CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {w.venueName && <div className="font-medium">{w.venueName}</div>}
+              {w.venueAddress && <div className="text-muted-foreground">{w.venueAddress}</div>}
+              {w.venueContactName && <div><span className="text-muted-foreground">Contact:</span> {w.venueContactName}</div>}
+              {w.venuePhone && <div className="flex items-center gap-1"><Phone className="w-3 h-3 text-muted-foreground" /> {w.venuePhone}</div>}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle className="text-base flex items-center gap-2"><DollarSign className="w-4 h-4" /> Financials</CardTitle></CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {w.totalAmount && <div><span className="text-muted-foreground">Total:</span> ${Number(w.totalAmount).toLocaleString()}</div>}
+              {w.depositAmount && <div><span className="text-muted-foreground">Deposit:</span> ${Number(w.depositAmount).toLocaleString()}</div>}
+              {w.totalAmount && w.depositAmount && (
+                <div><span className="text-muted-foreground">Balance:</span> ${(Number(w.totalAmount) - Number(w.depositAmount)).toLocaleString()}</div>
               )}
             </CardContent>
           </Card>
@@ -119,67 +174,25 @@ export default function WeddingHubPage() {
 
         {(w.menuDetails || w.allergies || w.specialRequests) && (
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm">Menu & Special Requests</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base">Menu & Special Requests</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">
-              {w.menuDetails && <div><span className="font-medium">Menu:</span> <span className="text-muted-foreground">{w.menuDetails}</span></div>}
-              {w.allergies && <div><span className="font-medium text-red-600">Allergies:</span> <span className="text-muted-foreground">{w.allergies}</span></div>}
-              {w.specialRequests && <div><span className="font-medium">Special Requests:</span> <span className="text-muted-foreground">{w.specialRequests}</span></div>}
+              {w.menuDetails && <div><span className="font-medium">Menu:</span> {w.menuDetails}</div>}
+              {w.allergies && <div><span className="font-medium text-amber-600">Allergies:</span> {w.allergies}</div>}
+              {w.specialRequests && <div><span className="font-medium">Special Requests:</span> {w.specialRequests}</div>}
             </CardContent>
           </Card>
         )}
 
         {w.notes && (
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm">Notes</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base">Internal Notes</CardTitle></CardHeader>
             <CardContent className="text-sm text-muted-foreground">{w.notes}</CardContent>
           </Card>
         )}
 
+        {/* Pipeline stage */}
         <Card>
-          <CardHeader className="pb-2 flex flex-row items-center justify-between">
-            <CardTitle className="text-sm">Staff Assignments ({w.staff.length})</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {w.staff.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No staff assigned yet.</p>
-            ) : (
-              <div className="space-y-2">
-                {w.staff.map((s: any) => (
-                  <div key={s.id} className="flex items-center justify-between text-sm">
-                    <div><span className="font-medium">Employee #{s.employeeId}</span> {s.role && <Badge variant="outline" className="ml-2 text-xs">{s.role}</Badge>}</div>
-                    <Button variant="ghost" size="sm" onClick={() => removeStaffMut.mutate({ id: s.id })}><Trash2 className="w-3 h-3" /></Button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Files ({w.files.length})</CardTitle></CardHeader>
-          <CardContent>
-            {w.files.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No files uploaded yet.</p>
-            ) : (
-              <div className="space-y-2">
-                {w.files.map((f: any) => (
-                  <div key={f.id} className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2">
-                      {f.fileType === "photo" ? <Image className="w-4 h-4" /> : <FileText className="w-4 h-4" />}
-                      <a href={f.fileUrl} target="_blank" rel="noopener" className="text-blue-600 hover:underline">{f.fileName || "File"}</a>
-                      <Badge variant="outline" className="text-xs">{f.fileType}</Badge>
-                    </div>
-                    <span className="text-xs text-muted-foreground">{new Date(f.createdAt).toLocaleDateString()}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Quick stage update */}
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Update Pipeline Stage</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Pipeline Stage</CardTitle></CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             {PIPELINE_STAGES.map(s => (
               <Button
@@ -195,8 +208,9 @@ export default function WeddingHubPage() {
           </CardContent>
         </Card>
 
+        {/* Payment status */}
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Update Payment Status</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Payment Status</CardTitle></CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             {PAYMENT_STATUSES.map(p => (
               <Button
@@ -211,6 +225,18 @@ export default function WeddingHubPage() {
             ))}
           </CardContent>
         </Card>
+
+        <Dialog open={showEdit} onOpenChange={setShowEdit}>
+          <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+            <DialogHeader><DialogTitle>Edit Wedding</DialogTitle></DialogHeader>
+            <WeddingForm form={form} setForm={setForm} />
+            <DialogFooter>
+              <Button onClick={() => updateMut.mutate({ id: selectedWedding!, ...form })} disabled={updateMut.isPending}>
+                {updateMut.isPending ? "Saving..." : "Save Changes"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
@@ -267,8 +293,19 @@ export default function WeddingHubPage() {
         <TabsList className="flex-wrap">
           <TabsTrigger value="pipeline">All</TabsTrigger>
           <TabsTrigger value="upcoming">Upcoming</TabsTrigger>
+          <TabsTrigger value="map" className="flex items-center gap-1"><Map className="w-3 h-3" /> Map</TabsTrigger>
           {PIPELINE_STAGES.map(s => <TabsTrigger key={s.value} value={s.value}>{s.label}</TabsTrigger>)}
         </TabsList>
+
+        {/* Map Tab */}
+        <TabsContent value="map" className="mt-4">
+          <WeddingMapTab
+            weddings={weddingList.data || []}
+            dateFilter={mapDateFilter}
+            onDateFilterChange={setMapDateFilter}
+            onWeddingClick={(id) => setSelectedWedding(id)}
+          />
+        </TabsContent>
 
         {["pipeline", "upcoming", ...PIPELINE_STAGES.map(s => s.value)].map(tabVal => (
           <TabsContent key={tabVal} value={tabVal} className="space-y-3 mt-4">
@@ -333,6 +370,241 @@ export default function WeddingHubPage() {
   );
 }
 
+// ─── Wedding Map Tab ────────────────────────────────────────────────────────
+
+interface WeddingMapTabProps {
+  weddings: any[];
+  dateFilter: string;
+  onDateFilterChange: (v: string) => void;
+  onWeddingClick: (id: number) => void;
+}
+
+function WeddingMapTab({ weddings, dateFilter, onDateFilterChange, onWeddingClick }: WeddingMapTabProps) {
+  const mapRef = useRef<google.maps.Map | null>(null);
+  const markersRef = useRef<google.maps.marker.AdvancedMarkerElement[]>([]);
+  const infoWindowRef = useRef<google.maps.InfoWindow | null>(null);
+  const [popup, setPopup] = useState<any | null>(null);
+  const [geocoding, setGeocoding] = useState(false);
+
+  const filtered = filterByDate(weddings, dateFilter);
+  const withAddress = filtered.filter(w => w.venueAddress || w.venueName);
+  const withoutAddress = filtered.filter(w => !w.venueAddress && !w.venueName);
+
+  const buildMarkers = useCallback(async (map: google.maps.Map) => {
+    // Clear old markers
+    markersRef.current.forEach(m => { m.map = null; });
+    markersRef.current = [];
+    if (infoWindowRef.current) infoWindowRef.current.close();
+
+    if (withAddress.length === 0) return;
+
+    setGeocoding(true);
+    const geocoder = new window.google.maps.Geocoder();
+    const bounds = new window.google.maps.LatLngBounds();
+
+    for (const w of withAddress) {
+      const address = w.venueAddress || w.venueName;
+      try {
+        const result = await new Promise<google.maps.GeocoderResult | null>((resolve) => {
+          geocoder.geocode({ address }, (results, status) => {
+            resolve(status === "OK" && results?.[0] ? results[0] : null);
+          });
+        });
+
+        if (!result) continue;
+
+        const pos = result.geometry.location;
+        bounds.extend(pos);
+
+        const stageColor = PIN_COLORS[w.pipelineStage] || "#6b7280";
+        const payInfo = PAYMENT_STATUSES.find(p => p.value === w.paymentStatus);
+        const stageInfo = PIPELINE_STAGES.find(s => s.value === w.pipelineStage);
+
+        // Custom pin element
+        const pin = document.createElement("div");
+        pin.style.cssText = `
+          background: ${stageColor};
+          border: 2px solid white;
+          border-radius: 50% 50% 50% 0;
+          transform: rotate(-45deg);
+          width: 28px; height: 28px;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+          cursor: pointer;
+          display: flex; align-items: center; justify-content: center;
+        `;
+        const inner = document.createElement("div");
+        inner.style.cssText = "transform: rotate(45deg); color: white; font-size: 12px; font-weight: bold;";
+        inner.textContent = "♥";
+        pin.appendChild(inner);
+
+        const marker = new window.google.maps.marker.AdvancedMarkerElement({
+          map,
+          position: pos,
+          title: w.brideName && w.groomName ? `${w.brideName} & ${w.groomName}` : "Wedding",
+          content: pin,
+        });
+
+        marker.addListener("click", () => {
+          setPopup(w);
+
+          if (!infoWindowRef.current) {
+            infoWindowRef.current = new window.google.maps.InfoWindow();
+          }
+
+          const coupleName = w.brideName && w.groomName
+            ? `${w.brideName} & ${w.groomName}`
+            : w.brideName || w.groomName || "Wedding";
+
+          const content = `
+            <div style="font-family: system-ui, sans-serif; min-width: 220px; max-width: 280px; padding: 4px;">
+              <div style="font-weight: 700; font-size: 15px; margin-bottom: 6px; color: #111;">💍 ${coupleName}</div>
+              <div style="font-size: 13px; color: #555; margin-bottom: 3px;">📅 ${new Date(w.weddingDate).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}${w.weddingTime ? " · " + w.weddingTime : ""}</div>
+              ${w.guestCount ? `<div style="font-size: 13px; color: #555; margin-bottom: 3px;">👥 ${w.guestCount} guests</div>` : ""}
+              ${w.venueName ? `<div style="font-size: 13px; color: #555; margin-bottom: 3px;">📍 ${w.venueName}</div>` : ""}
+              ${w.venueAddress ? `<div style="font-size: 12px; color: #888; margin-bottom: 6px;">${w.venueAddress}</div>` : ""}
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px;">
+                <span style="background: ${stageColor}22; color: ${stageColor}; border: 1px solid ${stageColor}44; border-radius: 4px; padding: 2px 6px; font-size: 11px; font-weight: 600;">${stageInfo?.label || w.pipelineStage}</span>
+                <span style="background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; border-radius: 4px; padding: 2px 6px; font-size: 11px;">${payInfo?.label || w.paymentStatus}</span>
+              </div>
+              ${w.contactName ? `<div style="font-size: 12px; color: #555;">👤 ${w.contactName}${w.contactPhone ? " · " + w.contactPhone : ""}</div>` : ""}
+              ${w.totalAmount ? `<div style="font-size: 12px; color: #555; margin-top: 3px;">💰 $${Number(w.totalAmount).toLocaleString()}${w.depositAmount ? " (deposit: $" + Number(w.depositAmount).toLocaleString() + ")" : ""}</div>` : ""}
+              <button onclick="window.__weddingMapClick(${w.id})" style="margin-top: 8px; width: 100%; background: #ec4899; color: white; border: none; border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer;">View Full Details →</button>
+            </div>
+          `;
+
+          infoWindowRef.current!.setContent(content);
+          infoWindowRef.current!.open({ anchor: marker, map });
+        });
+
+        markersRef.current.push(marker);
+      } catch {
+        // skip failed geocodes silently
+      }
+    }
+
+    setGeocoding(false);
+
+    if (markersRef.current.length > 0) {
+      if (markersRef.current.length === 1) {
+        map.setCenter(markersRef.current[0].position as google.maps.LatLng);
+        map.setZoom(13);
+      } else {
+        map.fitBounds(bounds, 60);
+      }
+    }
+  }, [withAddress]);
+
+  // Expose click handler to info window HTML
+  useEffect(() => {
+    (window as any).__weddingMapClick = onWeddingClick;
+    return () => { delete (window as any).__weddingMapClick; };
+  }, [onWeddingClick]);
+
+  // Rebuild markers when filter changes and map is ready
+  useEffect(() => {
+    if (mapRef.current) buildMarkers(mapRef.current);
+  }, [buildMarkers]);
+
+  return (
+    <div className="space-y-4">
+      {/* Filter bar */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2">
+          <Calendar className="w-4 h-4 text-muted-foreground" />
+          <span className="text-sm font-medium">Show:</span>
+        </div>
+        <div className="flex gap-2 flex-wrap">
+          {DATE_FILTER_OPTIONS.map(opt => (
+            <Button
+              key={opt.value}
+              variant={dateFilter === opt.value ? "default" : "outline"}
+              size="sm"
+              onClick={() => onDateFilterChange(opt.value)}
+            >
+              {opt.label}
+            </Button>
+          ))}
+        </div>
+        <div className="ml-auto text-sm text-muted-foreground">
+          {withAddress.length} venue{withAddress.length !== 1 ? "s" : ""} on map
+          {withoutAddress.length > 0 && ` · ${withoutAddress.length} without address`}
+        </div>
+      </div>
+
+      {/* Legend */}
+      <div className="flex items-center gap-3 flex-wrap text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">Stage:</span>
+        {PIPELINE_STAGES.map(s => (
+          <span key={s.value} className="flex items-center gap-1">
+            <span style={{ background: PIN_COLORS[s.value], width: 10, height: 10, borderRadius: "50%", display: "inline-block" }} />
+            {s.label}
+          </span>
+        ))}
+      </div>
+
+      {geocoding && (
+        <div className="text-sm text-muted-foreground flex items-center gap-2">
+          <Clock className="w-4 h-4 animate-spin" /> Geocoding venue addresses…
+        </div>
+      )}
+
+      {withAddress.length === 0 && !geocoding && (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            <MapPin className="w-10 h-10 mx-auto mb-3 opacity-30" />
+            <p className="font-medium">No venues to show</p>
+            <p className="text-sm mt-1">
+              {filtered.length === 0
+                ? "No weddings match the selected date filter."
+                : "Add venue addresses to weddings to see them on the map."}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className={withAddress.length === 0 ? "hidden" : ""}>
+        <MapView
+          className="h-[520px] rounded-lg border shadow-sm"
+          initialCenter={{ lat: 42.5, lng: -90.0 }}
+          initialZoom={6}
+          onMapReady={(map) => {
+            mapRef.current = map;
+            buildMarkers(map);
+          }}
+        />
+      </div>
+
+      {/* Weddings without addresses */}
+      {withoutAddress.length > 0 && (
+        <Card className="border-dashed">
+          <CardContent className="p-4">
+            <p className="text-sm font-medium text-muted-foreground mb-2">
+              {withoutAddress.length} wedding{withoutAddress.length !== 1 ? "s" : ""} without a venue address (not shown on map):
+            </p>
+            <div className="space-y-1">
+              {withoutAddress.map((w: any) => {
+                const stageInfo = PIPELINE_STAGES.find(s => s.value === w.pipelineStage);
+                return (
+                  <div
+                    key={w.id}
+                    className="flex items-center justify-between text-sm cursor-pointer hover:bg-muted/50 p-1 rounded"
+                    onClick={() => onWeddingClick(w.id)}
+                  >
+                    <span>{w.brideName && w.groomName ? `${w.brideName} & ${w.groomName}` : "Wedding"} — {new Date(w.weddingDate).toLocaleDateString()}</span>
+                    <Badge className={stageInfo?.color}>{stageInfo?.label}</Badge>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// ─── Wedding Form ────────────────────────────────────────────────────────────
+
 function WeddingForm({ form, setForm }: { form: any; setForm: (f: any) => void }) {
   const upd = (key: string, val: any) => setForm((prev: any) => ({ ...prev, [key]: val }));
   return (
@@ -361,7 +633,13 @@ function WeddingForm({ form, setForm }: { form: any; setForm: (f: any) => void }
           <Input placeholder="Venue contact" value={form.venueContactName || ""} onChange={e => upd("venueContactName", e.target.value)} />
           <Input placeholder="Venue phone" value={form.venuePhone || ""} onChange={e => upd("venuePhone", e.target.value)} />
         </div>
-        <Textarea className="mt-2" placeholder="Venue address" value={form.venueAddress || ""} onChange={e => upd("venueAddress", e.target.value)} rows={2} />
+        <Textarea
+          className="mt-2"
+          placeholder="Venue address (used for map pin — include city & state)"
+          value={form.venueAddress || ""}
+          onChange={e => upd("venueAddress", e.target.value)}
+          rows={2}
+        />
       </div>
       <div className="border-t pt-3 mt-2">
         <label className="text-sm font-medium">Financial</label>

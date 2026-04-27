@@ -416,3 +416,15 @@
 - [x] UI: Recipe list view with search and category filter
 - [x] Ensure Sangrias Bar section is visible in sidebar (removed tipsy-taco restriction)
 - [x] Save checkpoint and deploy
+
+## Wedding Hub — Interactive Map
+
+- [x] Add venueAddress field to weddings DB table (already existed)
+- [x] Update wedding create/edit form to include venue address
+- [x] Add Map tab to WeddingHubPage
+- [x] Geocode venue addresses using Google Maps API
+- [x] Show each wedding as a pin on the map
+- [x] Click pin → popup with full wedding details (names, date, guest count, payment status, contact info, venue)
+- [x] Date filter: this week, this month, next 3 months, all upcoming, past events
+- [x] Color-coded pins by pipeline stage (inquiry=blue, planning=cyan, event_day=green, etc.)
+- [x] Save checkpoint and deploy
