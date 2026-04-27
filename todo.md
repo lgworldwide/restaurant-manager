@@ -387,3 +387,12 @@
 ### Deploy
 - [x] Save checkpoint
 - [x] Deploy to production
+
+## Item List → Vendors Category
+
+- [x] Move Item List from top section to Vendors category in sidebar
+- [x] Ensure Item List page shows all items: food, dry goods, bar, liquor, etc.
+- [x] Add category-based grouping/sorting (Food, Liquor, Beer, Dry Goods, Bar Supplies, etc.)
+- [x] Sub-categories within groups (e.g. produce & meat under Food, tequila & vodka under Liquor)
+- [x] Add role-based filtering to Task Tracker page
+- [x] Save checkpoint and deploy

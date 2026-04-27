@@ -12,8 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import {
-  ClipboardList, Plus, ArrowLeft, Edit, Trash2, MessageSquare,
-  Clock, AlertTriangle, CheckCircle2, User, Calendar, Send,
+  ClipboardList, Plus, ArrowLeft, Trash2, MessageSquare,
+  Clock, User, Calendar, Send, Filter,
 } from "lucide-react";
 
 const CATEGORIES = [
@@ -38,6 +38,17 @@ const PRIORITIES = [
   { value: "urgent", label: "Urgent", color: "bg-red-100 text-red-700" },
 ];
 
+const ROLES = [
+  { value: "all", label: "All Roles" },
+  { value: "owner", label: "Owner" },
+  { value: "manager", label: "Manager" },
+  { value: "employee", label: "Employee" },
+  { value: "bartender", label: "Bartender" },
+  { value: "server", label: "Server" },
+  { value: "host", label: "Host" },
+  { value: "kitchen", label: "Kitchen" },
+];
+
 export default function TaskTrackerPage() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug || "sangrias";
@@ -47,6 +58,8 @@ export default function TaskTrackerPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState<any>({});
   const [noteText, setNoteText] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
 
   const tasks = trpc.taskRequests.list.useQuery({ restaurantSlug: slug, status: tab !== "all" ? tab : undefined });
   const summary = trpc.taskRequests.getSummary.useQuery({ restaurantSlug: slug });
@@ -64,6 +77,18 @@ export default function TaskTrackerPage() {
   });
   const addNoteMut = trpc.taskRequests.addNote.useMutation({
     onSuccess: () => { toast.success("Note added"); setNoteText(""); detail.refetch(); },
+  });
+
+  // Filter tasks by role and category
+  const filteredTasks = (tasks.data ?? []).filter((t: any) => {
+    if (roleFilter !== "all" && t.assignedTo) {
+      const assigned = t.assignedTo.toLowerCase();
+      if (!assigned.includes(roleFilter.toLowerCase())) return false;
+    } else if (roleFilter !== "all" && !t.assignedTo) {
+      return false;
+    }
+    if (categoryFilter !== "all" && t.category !== categoryFilter) return false;
+    return true;
   });
 
   // Detail view
@@ -139,6 +164,8 @@ export default function TaskTrackerPage() {
   }
 
   // List view
+  const hasActiveFilters = roleFilter !== "all" || categoryFilter !== "all";
+
   return (
     <div className="container py-6 space-y-6">
       <div className="flex items-center justify-between">
@@ -162,13 +189,39 @@ export default function TaskTrackerPage() {
         </div>
       )}
 
+      {/* Filters row: role + category */}
+      <div className="flex flex-wrap items-center gap-3 p-3 bg-muted/30 rounded-lg">
+        <Filter className="w-4 h-4 text-muted-foreground" />
+        <Select value={roleFilter} onValueChange={setRoleFilter}>
+          <SelectTrigger className="w-[160px] h-8 text-xs"><SelectValue placeholder="Filter by role" /></SelectTrigger>
+          <SelectContent>
+            {ROLES.map(r => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+          <SelectTrigger className="w-[180px] h-8 text-xs"><SelectValue placeholder="Filter by category" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Categories</SelectItem>
+            {CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        {hasActiveFilters && (
+          <Button variant="ghost" size="sm" className="text-xs h-8" onClick={() => { setRoleFilter("all"); setCategoryFilter("all"); }}>
+            Clear Filters
+          </Button>
+        )}
+        {hasActiveFilters && (
+          <span className="text-xs text-muted-foreground ml-auto">{filteredTasks.length} tasks shown</span>
+        )}
+      </div>
+
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="all">All</TabsTrigger>
           {STATUSES.map(s => <TabsTrigger key={s.value} value={s.value}>{s.label}</TabsTrigger>)}
         </TabsList>
         <TabsContent value={tab} className="space-y-3 mt-4">
-          {tasks.data?.map((t: any) => {
+          {filteredTasks.map((t: any) => {
             const statusInfo = STATUSES.find(s => s.value === t.status);
             const priorityInfo = PRIORITIES.find(p => p.value === t.priority);
             const catInfo = CATEGORIES.find(c => c.value === t.category);
@@ -194,8 +247,10 @@ export default function TaskTrackerPage() {
               </Card>
             );
           })}
-          {!tasks.data?.length && !tasks.isLoading && (
-            <p className="text-center text-muted-foreground py-8">No tasks found.</p>
+          {!filteredTasks.length && !tasks.isLoading && (
+            <p className="text-center text-muted-foreground py-8">
+              {hasActiveFilters ? "No tasks match the current filters." : "No tasks found."}
+            </p>
           )}
         </TabsContent>
       </Tabs>
@@ -209,6 +264,7 @@ export default function TaskTrackerPage() {
               <SelectTrigger><SelectValue placeholder="Category" /></SelectTrigger>
               <SelectContent>{CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
             </Select>
+            <Input placeholder="Title" value={form.title || ""} onChange={e => setForm((p: any) => ({ ...p, title: e.target.value }))} />
             <Textarea placeholder="Description..." value={form.description || ""} onChange={e => setForm((p: any) => ({ ...p, description: e.target.value }))} rows={3} />
             <div className="grid grid-cols-2 gap-3">
               <Input placeholder="Requester name" value={form.requesterName || ""} onChange={e => setForm((p: any) => ({ ...p, requesterName: e.target.value }))} />
@@ -219,12 +275,12 @@ export default function TaskTrackerPage() {
                 <SelectTrigger><SelectValue placeholder="Priority" /></SelectTrigger>
                 <SelectContent>{PRIORITIES.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
               </Select>
-              <Input placeholder="Assign to..." value={form.assignedTo || ""} onChange={e => setForm((p: any) => ({ ...p, assignedTo: e.target.value }))} />
+              <Input placeholder="Assign to (name or role)..." value={form.assignedTo || ""} onChange={e => setForm((p: any) => ({ ...p, assignedTo: e.target.value }))} />
             </div>
             <Input type="date" value={form.dueDate || ""} onChange={e => setForm((p: any) => ({ ...p, dueDate: e.target.value }))} />
           </div>
           <DialogFooter>
-            <Button onClick={() => createMut.mutate({ ...form, restaurantSlug: slug })} disabled={!form.category || createMut.isPending}>
+            <Button onClick={() => createMut.mutate({ ...form, restaurantSlug: slug, requestedBy: user?.name || "Unknown" })} disabled={!form.category || createMut.isPending}>
               {createMut.isPending ? "Creating..." : "Create Task"}
             </Button>
           </DialogFooter>

@@ -41,11 +41,11 @@ function getNavItems(slug: string, role: UserRole): NavItem[] {
   const items: NavItem[] = [
     // Top section (most used)
     { label: "Dashboard", href: `/restaurant/${slug}`, icon: LayoutDashboard },
-    { label: "Item List", href: `/restaurant/${slug}/items`, icon: Package },
     { label: "Orders", href: `/restaurant/${slug}/orders`, icon: ListOrdered },
 
     // Vendors section
-    { label: "Enter Prices", href: `/restaurant/${slug}/prices`, icon: DollarSign, section: "Vendors" },
+    { label: "Item List", href: `/restaurant/${slug}/items`, icon: Package, section: "Vendors" },
+    { label: "Enter Prices", href: `/restaurant/${slug}/prices`, icon: DollarSign },
     { label: "Price Comparison", href: `/restaurant/${slug}/comparison`, icon: BarChart3 },
     { label: "Price History", href: `/restaurant/${slug}/history`, icon: TrendingUp },
     { label: "Full Vendor List", href: `/restaurant/${slug}/vendors`, icon: Building2 },
