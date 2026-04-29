@@ -522,15 +522,15 @@
 
 ## Time Cards — Excel + Photo (DONE) Upload
 
-- [ ] Server: add xlsx parsing to timecardRouter (same weekly grid format as CSV)
-- [ ] Server: add photo upload endpoint — upload image to S3, call LLM vision to extract timecard grid
-- [ ] Server: LLM prompt handles role abbreviations (S=Server, B=Bartender, H=Host, FS=Floor Server)
-- [ ] Server: return structured preview payload (same shape as CSV import result)
-- [ ] UI: extend file picker to accept .xlsx and .jpg/.png/.jpeg
-- [ ] UI: show editable preview table after upload (employee, day, start, end, role) before confirming
-- [ ] UI: allow user to edit/correct extracted rows inline before importing
-- [ ] Write tests for xlsx parser and photo extraction
-- [ ] Save checkpoint and deploy
+- [x] Server: add xlsx parsing to timecardRouter (same weekly grid format as CSV)
+- [x] Server: add photo upload endpoint — upload image to S3, call LLM vision to extract timecard grid
+- [x] Server: LLM prompt handles role abbreviations (S=Server, B=Bartender, H=Host, FS=Floor Server)
+- [x] Server: return structured preview payload (same shape as CSV import result)
+- [x] UI: extend file picker to accept .xlsx and .jpg/.png/.jpeg
+- [x] UI: show editable preview table after upload (employee, day, start, end, role) before confirming
+- [x] UI: allow user to edit/correct extracted rows inline before importing
+- [x] Write tests for xlsx parser and photo extraction
+- [x] Save checkpoint and deploy
 
 ## Time Cards — Toast Comparison
 
