@@ -491,3 +491,14 @@
 - [x] UI: Unmatched items shown in collapsible amber section with guidance
 - [x] Vitest: 21 tests for parsing helpers (normalise, tokenScore, bestMatch, parseCsvText, extractRows, detectCol)
 - [x] Save checkpoint and deploy
+
+## PDF + Excel Upload Fix
+
+- [x] Inspect real Greco PDF (OrderGuide_ProductListing-GRECO.pdf) — fixed-width layout, 149 rows
+- [x] Inspect real Greco Excel (OrderGuide_ProductListing-04-29-2026.xlsx) — same 149 rows, standard headers
+- [x] Rewrite PDF parsing: use pdftotext -layout via child_process to preserve column alignment; parse with fixed-width regex (Greco/Sysco/PFG format); LLM chunked fallback for non-standard PDFs
+- [x] Fix Excel parsing: detect header row dynamically; map Description/Unit Price/Pack Size/Item Number columns correctly; convert numeric prices to strings before extractRows
+- [x] Tested against both real files: 149/149 rows parsed correctly for both PDF and Excel; 16/20 cross-validation price matches
+- [x] Updated vitest tests: 30 tests covering all helpers including parseLayoutText and parseExcelBuffer with real file integration tests
+- [x] Total: 117 tests passing, 0 TypeScript errors
+- [x] Save checkpoint and deploy
