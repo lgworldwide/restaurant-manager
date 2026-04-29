@@ -239,7 +239,7 @@ export default function COGSPage() {
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="w-full grid grid-cols-4">
+        <TabsList className="w-full">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="toast-csv">Toast CSV</TabsTrigger>
           <TabsTrigger value="ai-analysis">AI Analysis</TabsTrigger>

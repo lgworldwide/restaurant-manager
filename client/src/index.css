@@ -203,3 +203,12 @@
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: oklch(0.7 0.01 250); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: oklch(0.6 0.01 250); }
+
+/* ─── Scrollbar-none utility (for horizontally scrollable tab bars) ─────── */
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}

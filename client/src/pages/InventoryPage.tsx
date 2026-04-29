@@ -304,7 +304,7 @@ export default function InventoryPage() {
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="w-full grid grid-cols-4">
+        <TabsList className="w-full">
           <TabsTrigger value="inventory">Inventory</TabsTrigger>
           <TabsTrigger value="upload">
             <Upload className="h-3.5 w-3.5 mr-1" /> Upload

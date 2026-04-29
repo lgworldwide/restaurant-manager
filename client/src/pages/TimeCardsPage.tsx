@@ -810,7 +810,7 @@ export default function TimeCardsPage() {
   const showWeekPicker = activeTab === "summary" || activeTab === "entries" || activeTab === "toast";
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+    <div className="p-3 md:p-6 space-y-6 max-w-6xl mx-auto">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2"><Clock className="w-6 h-6" />Time Cards</h1>

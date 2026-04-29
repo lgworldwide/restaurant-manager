@@ -43,7 +43,7 @@ export default function ApprovalPage() {
   const canApprove = session?.status === "optimized";
   const canFinalize = session?.status === "approved";
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-5">
+    <div className="p-3 md:p-6 max-w-5xl mx-auto space-y-5">
       <div className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -110,8 +110,8 @@ export default function ApprovalPage() {
                           )}
                         </div>
                         <div className="flex items-center gap-3">
-                          <span className="text-sm text-muted-foreground">x{parseFloat(String(li.quantity))}</span>
-                          <span className="text-sm text-muted-foreground">{formatCurrency(li.unitPrice)}</span>
+                          <span className="text-sm text-muted-foreground hidden sm:inline">x{parseFloat(String(li.quantity))}</span>
+                          <span className="text-sm text-muted-foreground hidden sm:inline">{formatCurrency(li.unitPrice)}</span>
                           <span className="text-sm font-medium w-20 text-right">{formatCurrency(li.lineTotal)}</span>
                           {!isApproved && !isFinalized && (
                             <Select value={String(li.assignedVendorId)} onValueChange={(val) => overrideVendor.mutate({ lineItemId: li.id, newVendorId: parseInt(val) })}>

@@ -33,7 +33,7 @@ export default function VendorProgramsPage() {
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="w-full grid grid-cols-5 text-xs">
+        <TabsList className="w-full text-xs">
           <TabsTrigger value="rebates" className="text-xs"><Percent className="h-3 w-3 mr-1 hidden sm:inline" />Rebates</TabsTrigger>
           <TabsTrigger value="volume" className="text-xs"><Gift className="h-3 w-3 mr-1 hidden sm:inline" />Volume</TabsTrigger>
           <TabsTrigger value="tiered" className="text-xs"><Layers className="h-3 w-3 mr-1 hidden sm:inline" />Tiered</TabsTrigger>

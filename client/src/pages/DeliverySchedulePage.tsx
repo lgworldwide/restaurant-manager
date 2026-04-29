@@ -82,7 +82,7 @@ export default function DeliverySchedulePage() {
   }, [orders]);
 
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6">
+    <div className="p-3 md:p-6 max-w-6xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
@@ -110,7 +110,8 @@ export default function DeliverySchedulePage() {
           <CalendarDays className="w-4 h-4" />
           This Week's Schedule
         </h2>
-        <div className="grid grid-cols-7 gap-2">
+        <div className="overflow-x-auto -mx-3 px-3 md:mx-0 md:px-0">
+        <div className="grid grid-cols-7 gap-1 sm:gap-2 min-w-[420px]">
           {DAYS.map((day) => {
             const isToday = day === today;
             const orderEntries = orderDayMap[day] ?? [];
@@ -184,6 +185,7 @@ export default function DeliverySchedulePage() {
               </div>
             );
           })}
+        </div>
         </div>
       </div>
 

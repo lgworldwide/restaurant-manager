@@ -24,7 +24,7 @@ export default function PriceHistoryPage() {
     return Object.values(groups).filter((g) => !search || g.itemName.toLowerCase().includes(search.toLowerCase()));
   }, [latestPrices, search]);
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-5">
+    <div className="p-3 md:p-6 max-w-5xl mx-auto space-y-5">
       <div>
         <h1 className="text-xl font-bold">{restaurant.name} — Price History</h1>
         <p className="text-sm text-muted-foreground mt-0.5">Latest prices per item across all vendors</p>

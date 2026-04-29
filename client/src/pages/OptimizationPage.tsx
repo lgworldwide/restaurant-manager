@@ -41,7 +41,7 @@ export default function OptimizationPage() {
   const isOptimized = ["optimized","approved","finalized"].includes(session?.status ?? "");
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-5">
+    <div className="p-3 md:p-6 max-w-5xl mx-auto space-y-5">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold">{restaurant.name} — Order Optimization</h1>
@@ -70,7 +70,7 @@ export default function OptimizationPage() {
         </Card>
       )}
       {(totalCost > 0 || totalSavings > 0) && (
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Card><CardContent className="pt-4"><p className="text-xs text-muted-foreground font-medium">Total Order Cost</p><p className="text-2xl font-bold mt-1">{formatCurrency(totalCost)}</p></CardContent></Card>
           <Card><CardContent className="pt-4"><p className="text-xs text-muted-foreground font-medium">Savings vs. Single Vendor</p><p className="text-2xl font-bold mt-1 text-green-700">{formatCurrency(totalSavings)}</p></CardContent></Card>
           <Card><CardContent className="pt-4"><p className="text-xs text-muted-foreground font-medium">Vendors Used</p><p className="text-2xl font-bold mt-1">{Object.keys(vendorGroups).length}</p></CardContent></Card>

@@ -255,7 +255,7 @@ function FileUploadTab({
           </CardHeader>
           <CardContent className="p-0">
             {/* Column headers */}
-            <div className="grid grid-cols-[2rem_1fr_1fr_5rem_5rem_4rem] gap-2 px-4 py-2 text-xs font-medium text-muted-foreground border-b border-border bg-muted/30">
+            <div className="hidden sm:grid grid-cols-[2rem_1fr_1fr_5rem_5rem_4rem] gap-2 px-4 py-2 text-xs font-medium text-muted-foreground border-b border-border bg-muted/30">
               <span></span>
               <span>Vendor Item</span>
               <span>Matched To</span>
@@ -265,33 +265,44 @@ function FileUploadTab({
             </div>
             <div className="divide-y divide-border max-h-[480px] overflow-y-auto">
               {rows.map((row, idx) => (
-                <div
-                  key={idx}
-                  className={`grid grid-cols-[2rem_1fr_1fr_5rem_5rem_4rem] gap-2 px-4 py-2.5 items-center text-sm cursor-pointer transition-colors ${
-                    row.selected ? "bg-primary/5 hover:bg-primary/10" : "opacity-50 hover:opacity-70 hover:bg-muted/20"
-                  }`}
-                  onClick={() => toggleRow(idx)}
-                >
-                  <div className="flex items-center justify-center">
-                    <div className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors ${
+                <div key={idx} onClick={() => toggleRow(idx)} className={`cursor-pointer transition-colors ${
+                  row.selected ? "bg-primary/5 hover:bg-primary/10" : "opacity-50 hover:opacity-70 hover:bg-muted/20"
+                }`}>
+                  {/* Desktop row */}
+                  <div className={`hidden sm:grid grid-cols-[2rem_1fr_1fr_5rem_5rem_4rem] gap-2 px-4 py-2.5 items-center text-sm`}>
+                    <div className="flex items-center justify-center">
+                      <div className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors ${
+                        row.selected ? "bg-primary border-primary" : "border-border"
+                      }`}>
+                        {row.selected && <Check className="w-2.5 h-2.5 text-primary-foreground" />}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs text-muted-foreground">{row.rawName}</p>
+                      {row.rawSuPC && <p className="text-xs text-muted-foreground/60">#{row.rawSuPC}</p>}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-sm">{row.itemName}</p>
+                    </div>
+                    <div className="text-right font-mono font-semibold text-sm">${row.price.toFixed(2)}</div>
+                    <div className="text-xs text-muted-foreground truncate">{row.rawUnit || "—"}</div>
+                    <div><MatchBadge method={row.matchMethod} score={row.matchScore} /></div>
+                  </div>
+                  {/* Mobile card row */}
+                  <div className="sm:hidden flex items-start gap-3 px-3 py-2.5">
+                    <div className={`mt-0.5 w-4 h-4 rounded border-2 flex-shrink-0 flex items-center justify-center ${
                       row.selected ? "bg-primary border-primary" : "border-border"
                     }`}>
                       {row.selected && <Check className="w-2.5 h-2.5 text-primary-foreground" />}
                     </div>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs text-muted-foreground">{row.rawName}</p>
-                    {row.rawSuPC && <p className="text-xs text-muted-foreground/60">#{row.rawSuPC}</p>}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-sm">{row.itemName}</p>
-                  </div>
-                  <div className="text-right font-mono font-semibold text-sm">
-                    ${row.price.toFixed(2)}
-                  </div>
-                  <div className="text-xs text-muted-foreground truncate">{row.rawUnit || "—"}</div>
-                  <div>
-                    <MatchBadge method={row.matchMethod} score={row.matchScore} />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{row.itemName}</p>
+                      <p className="text-xs text-muted-foreground truncate">{row.rawName}</p>
+                    </div>
+                    <div className="flex-shrink-0 text-right">
+                      <p className="font-mono font-semibold text-sm">${row.price.toFixed(2)}</p>
+                      <MatchBadge method={row.matchMethod} score={row.matchScore} />
+                    </div>
                   </div>
                 </div>
               ))}
@@ -457,7 +468,7 @@ export default function PriceEntryPage() {
   const selectedVendor = vendors?.find((v) => v.id === parseInt(selectedVendorId));
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-5">
+    <div className="p-3 md:p-6 max-w-5xl mx-auto space-y-5">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold">{restaurant.name} — Enter Prices</h1>
@@ -468,7 +479,7 @@ export default function PriceEntryPage() {
       {/* Vendor + week selector */}
       <Card>
         <CardContent className="pt-4">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
             <div className="flex-1">
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Vendor</label>
               <Select value={selectedVendorId} onValueChange={setSelectedVendorId}>
@@ -492,7 +503,7 @@ export default function PriceEntryPage() {
 
       {/* Tabs */}
       <Tabs defaultValue="file">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="w-full">
           <TabsTrigger value="file"><FileSpreadsheet className="w-3.5 h-3.5 mr-1.5" />File Upload</TabsTrigger>
           <TabsTrigger value="manual"><FileText className="w-3.5 h-3.5 mr-1.5" />Manual Entry</TabsTrigger>
           <TabsTrigger value="bulk"><Upload className="w-3.5 h-3.5 mr-1.5" />Bulk Paste</TabsTrigger>

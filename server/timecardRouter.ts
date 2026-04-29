@@ -1109,7 +1109,7 @@ export const timecardRouter = router({
       };
     }),
 
-  // ── Summary ────────────────────────────────────────────────────────────────────────────
+  // ── Summary ──────────────────────────────────────────────────────────────────────────────────
   summary: router({
     byWeek: protectedProcedure
       .input(

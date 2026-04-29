@@ -543,3 +543,22 @@
 - [x] UI: Color coding — green (match), amber (>0.5h diff), red (>2h diff), grey (missing from one side)
 - [x] UI: Flag employees in timecard but not Toast, and employees in Toast but not timecard
 - [x] Write tests for Toast CSV parser and comparison logic
+
+## Mobile Layout Fixes
+
+- [x] PriceEntryPage: tabs scrollable on mobile (overflow-x-auto) — TabsList component updated globally
+- [x] PriceEntryPage: item selector grid responsive (hide columns on mobile)
+- [x] InventoryPage: tabs scrollable on mobile
+- [x] COGSPage: tabs scrollable on mobile
+- [x] VendorProgramsPage: tabs scrollable on mobile
+- [x] VendorSpendDashboard: tabs scrollable on mobile
+- [x] TimeCardsPage: tabs scrollable on mobile
+- [x] All pages: p-6 → p-3 md:p-6 on mobile
+- [x] ItemsPage: responsive padding
+- [x] PriceComparisonPage: responsive padding
+- [x] OrderEntryPage: responsive padding
+- [x] DeliverySchedulePage: responsive padding + 7-day grid horizontally scrollable
+- [x] OptimizationPage: responsive padding + stats grid responsive
+- [x] ApprovalPage: responsive padding + line item columns hidden on mobile
+- [x] BarDashboardPage, BarRecipesPage, OrdersListPage, PriceHistoryPage, VendorSettingsPage: responsive padding
+- [x] Save checkpoint and deploy

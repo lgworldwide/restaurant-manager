@@ -75,7 +75,7 @@ export default function VendorSpendDashboard() {
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="w-full grid grid-cols-3">
+        <TabsList className="w-full">
           <TabsTrigger value="overview">Spend by Vendor</TabsTrigger>
           <TabsTrigger value="programs">Active Programs</TabsTrigger>
           <TabsTrigger value="trends">Trends</TabsTrigger>
