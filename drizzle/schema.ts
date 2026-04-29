@@ -912,3 +912,62 @@ export const inventoryUploads = mysqlTable("inventory_uploads", {
   totalRows: int("total_rows").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+// ─── Time Cards ──────────────────────────────────────────────────────────────
+// employee_roles: maps an employee to a role with a pay rate
+// An employee can have multiple roles (e.g. bartender + server) each with its own rate.
+export const employeeRoles = mysqlTable("employee_roles", {
+  id: int("id").autoincrement().primaryKey(),
+  employeeId: int("employeeId").notNull(),
+  restaurantSlug: varchar("restaurantSlug", { length: 50 }).notNull(),
+  roleName: varchar("roleName", { length: 80 }).notNull(), // "Bartender", "Server", "Cook", etc.
+  payRate: decimal("payRate", { precision: 8, scale: 2 }).notNull().default("0.00"), // hourly rate
+  isDefault: boolean("isDefault").notNull().default(false), // primary role for this employee
+  isActive: boolean("isActive").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type EmployeeRole = typeof employeeRoles.$inferSelect;
+
+// timecard_entries: one row per shift worked
+// Supports both manual entry (startTime/endTime strings) and future barcode/NFC scan-in
+// (clockInAt/clockOutAt timestamps). Hours are always stored as decimal for calculations.
+export const timecardEntries = mysqlTable("timecard_entries", {
+  id: int("id").autoincrement().primaryKey(),
+  employeeId: int("employeeId").notNull(),
+  employeeRoleId: int("employeeRoleId"), // FK to employee_roles; null = role unknown
+  restaurantSlug: varchar("restaurantSlug", { length: 50 }).notNull(),
+  shiftDate: timestamp("shiftDate").notNull(),           // date of the shift (midnight UTC)
+  startTime: varchar("startTime", { length: 10 }).notNull(), // "09:00" (24h)
+  endTime: varchar("endTime", { length: 10 }).notNull(),     // "17:00" (24h)
+  hoursWorked: decimal("hoursWorked", { precision: 6, scale: 2 }).notNull(), // calculated
+  payRate: decimal("payRate", { precision: 8, scale: 2 }).notNull().default("0.00"), // snapshot at time of entry
+  totalPay: decimal("totalPay", { precision: 10, scale: 2 }).notNull().default("0.00"), // hoursWorked * payRate
+  // NFC / barcode scan-in support (future)
+  clockInAt: timestamp("clockInAt"),   // actual scan-in timestamp (null = manual entry)
+  clockOutAt: timestamp("clockOutAt"), // actual scan-out timestamp (null = manual entry)
+  scanDeviceId: varchar("scanDeviceId", { length: 100 }), // device/terminal ID for NFC/barcode
+  entryMethod: mysqlEnum("entryMethod", ["manual", "csv_import", "nfc_scan", "barcode_scan"]).notNull().default("manual"),
+  weekStartDate: timestamp("weekStartDate").notNull(), // ISO week start (Sunday) for grouping
+  notes: text("notes"),
+  importBatchId: varchar("importBatchId", { length: 64 }), // groups rows from the same CSV import
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type TimecardEntry = typeof timecardEntries.$inferSelect;
+
+// timecard_imports: audit log for CSV uploads
+export const timecardImports = mysqlTable("timecard_imports", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 50 }).notNull(),
+  fileName: varchar("fileName", { length: 500 }).notNull(),
+  weekStartDate: timestamp("weekStartDate").notNull(),
+  weekEndDate: timestamp("weekEndDate").notNull(),
+  totalEmployees: int("totalEmployees").notNull().default(0),
+  totalShifts: int("totalShifts").notNull().default(0),
+  totalHours: decimal("totalHours", { precision: 8, scale: 2 }).notNull().default("0.00"),
+  importedByName: varchar("importedByName", { length: 200 }),
+  batchId: varchar("batchId", { length: 64 }).notNull().unique(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type TimecardImport = typeof timecardImports.$inferSelect;

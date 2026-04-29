@@ -26,6 +26,7 @@ import PackingListsPage from "./pages/PackingListsPage";
 import DriverPortalPage from "./pages/DriverPortalPage";
 import OperationsMapPage from "./pages/OperationsMapPage";
 import EmployeeListPage from "./pages/EmployeeListPage";
+import TimeCardsPage from "./pages/TimeCardsPage";
 import PerformanceChecklistPage from "./pages/PerformanceChecklistPage";
 import SalesMetricsPage from "./pages/SalesMetricsPage";
 import ShiftSchedulePage from "./pages/ShiftSchedulePage";
@@ -97,6 +98,7 @@ function OwnerManagerRoutes() {
         <Route path="/restaurant/:restaurant/employees/performance" component={PerformanceChecklistPage} />
         <Route path="/restaurant/:restaurant/employees/sales" component={SalesMetricsPage} />
         <Route path="/restaurant/:restaurant/employees/schedule" component={ShiftSchedulePage} />
+        <Route path="/restaurant/:restaurant/employees/timecards" component={TimeCardsPage} />
         <Route path="/settings/vendors" component={VendorSettingsPage} />
         <Route path="/settings/accounts" component={AccountManagementPage} />
         <Route path="/404" component={NotFound} />

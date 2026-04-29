@@ -502,3 +502,20 @@
 - [x] Updated vitest tests: 30 tests covering all helpers including parseLayoutText and parseExcelBuffer with real file integration tests
 - [x] Total: 117 tests passing, 0 TypeScript errors
 - [x] Save checkpoint and deploy
+
+## Time Cards Feature
+
+- [x] Create employee_roles, timecard_entries, timecard_imports DB tables (migration applied)
+- [x] Add timecardRouter with employees, roles, entries CRUD, importCsv, summary.byWeek, imports.list procedures
+- [x] Register timecardRouter in appRouter
+- [x] Add "Time Cards" nav item under Employees section in AppLayout sidebar
+- [x] Build TimeCardsPage with 4 tabs: Summary, Shifts, Import CSV, History
+- [x] Summary tab: weekly hours/pay/overtime by employee with expandable role breakdown
+- [x] Shifts tab: list, add, delete individual shifts with employee/role/pay-rate
+- [x] Import CSV tab: drag-drop Sangrias weekly schedule CSV with result preview and error reporting
+- [x] History tab: audit log of all CSV imports
+- [x] Register /restaurant/:restaurant/employees/timecards route in App.tsx
+- [x] Write 11 vitest tests for Sangrias CSV parser (all passing)
+- [x] Data model future-proofed for NFC/barcode scan-in (clockInAt, clockOutAt, scanDeviceId, entryMethod fields)
+- [x] Total: 128 tests passing, 0 TypeScript errors
+- [x] Save checkpoint and deploy

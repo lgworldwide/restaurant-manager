@@ -6,7 +6,7 @@ import {
   UtensilsCrossed, Menu, X, TrendingUp, ListOrdered, Wine, BookOpen, GraduationCap,
   Truck, ClipboardList, Navigation, Users, ClipboardCheck, Trophy,
   LogOut, User, KeyRound, Shield, ShoppingCart, Percent,
-  Building2, Contact, PackageCheck, CheckSquare, Heart, ListTodo, MessageSquare, Ticket,
+  Building2, Contact, PackageCheck, CheckSquare, Heart, ListTodo, MessageSquare, Ticket, Clock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -87,6 +87,7 @@ function getNavItems(slug: string, role: UserRole): NavItem[] {
   items.push({ label: "Performance", href: `/restaurant/${slug}/employees/performance`, icon: ClipboardCheck });
   items.push({ label: "Sales & Rankings", href: `/restaurant/${slug}/employees/sales`, icon: Trophy });
   items.push({ label: "Schedule", href: `/restaurant/${slug}/employees/schedule`, icon: Calendar });
+  items.push({ label: "Time Cards", href: `/restaurant/${slug}/employees/timecards`, icon: Clock });
   return items;
 }
 

@@ -42,6 +42,7 @@ import { checklistsRouter } from "./checklistsRouter";
 import { weddingsRouter } from "./weddingsRouter";
 import { taskRequestsRouter } from "./taskRequestsRouter";
 import { employeeTicketsRouter } from "./employeeTicketsRouter";
+import { timecardRouter } from "./timecardRouter";
 
 export const appRouter = router({
   system: systemRouter,
@@ -51,6 +52,7 @@ export const appRouter = router({
   weddings: weddingsRouter,
   taskRequests: taskRequestsRouter,
   employeeTickets: employeeTicketsRouter,
+  timecard: timecardRouter,
 
   auth: router({
     me: publicProcedure.query((opts) => {
