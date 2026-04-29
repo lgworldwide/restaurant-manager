@@ -72,6 +72,7 @@ function getNavItems(slug: string, role: UserRole): NavItem[] {
   items.push({ label: "Catalog", href: `/restaurant/${slug}/bar/catalog`, icon: Package });
   items.push({ label: "Recipes", href: `/restaurant/${slug}/bar/recipes`, icon: BookOpen });
   items.push({ label: "Tequila Profiles", href: `/restaurant/${slug}/bar/tequila-profiles`, icon: GraduationCap });
+  items.push({ label: "Alcohol Safety", href: `/restaurant/${slug}/bar/alcohol-safety`, icon: Shield });
 
   // Catering section — Sangrias only
   if (slug === "sangrias") {

@@ -971,3 +971,41 @@ export const timecardImports = mysqlTable("timecard_imports", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 export type TimecardImport = typeof timecardImports.$inferSelect;
+
+// ─── Alcohol Safety & Compliance ─────────────────────────────────────────────
+export const alcoholCertifications = mysqlTable("alcohol_certifications", {
+  id: int("id").autoincrement().primaryKey(),
+  employeeId: int("employeeId").notNull(),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }).notNull(),
+  completedAt: timestamp("completedAt").notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  quizScore: int("quizScore").notNull(),
+  status: mysqlEnum("status", ["current", "expiring_soon", "expired"]).default("current").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const alcoholQuizAttempts = mysqlTable("alcohol_quiz_attempts", {
+  id: int("id").autoincrement().primaryKey(),
+  employeeId: int("employeeId").notNull(),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }).notNull(),
+  attemptedAt: timestamp("attemptedAt").defaultNow().notNull(),
+  score: int("score").notNull(),
+  totalQuestions: int("totalQuestions").notNull(),
+  passed: boolean("passed").notNull(),
+  answers: json("answers"),
+});
+
+export const alcoholIncidents = mysqlTable("alcohol_incidents", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantSlug: varchar("restaurantSlug", { length: 100 }).notNull(),
+  date: varchar("date", { length: 10 }).notNull(),
+  time: varchar("time", { length: 8 }),
+  employeeId: int("employeeId"),
+  employeeName: varchar("employeeName", { length: 200 }),
+  incidentType: mysqlEnum("incidentType", ["underage_attempt", "fake_id", "over_service", "refusal", "other"]).notNull(),
+  description: text("description").notNull(),
+  outcome: text("outcome"),
+  idConfiscated: boolean("idConfiscated").default(false),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});

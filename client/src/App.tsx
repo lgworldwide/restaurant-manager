@@ -21,6 +21,7 @@ import BarCatalogPage from "./pages/BarCatalogPage";
 import BarDashboardPage from "./pages/BarDashboardPage";
 import BarRecipesPage from "./pages/BarRecipesPage";
 import TequilaProfilesPage from "./pages/TequilaProfilesPage";
+import AlcoholSafetyPage from "./pages/AlcoholSafetyPage";
 import CateringInventoryPage from "./pages/CateringInventoryPage";
 import PackingListsPage from "./pages/PackingListsPage";
 import DriverPortalPage from "./pages/DriverPortalPage";
@@ -77,6 +78,7 @@ function OwnerManagerRoutes() {
         <Route path="/restaurant/:restaurant/bar/catalog" component={BarCatalogPage} />
         <Route path="/restaurant/:restaurant/bar/recipes" component={BarRecipesPage} />
         <Route path="/restaurant/:restaurant/bar/tequila-profiles" component={TequilaProfilesPage} />
+        <Route path="/restaurant/:restaurant/bar/alcohol-safety" component={AlcoholSafetyPage} />
         <Route path="/restaurant/:slug/catering/inventory" component={CateringInventoryPage} />
         <Route path="/restaurant/:slug/catering/packing-lists" component={PackingListsPage} />
         <Route path="/restaurant/:slug/catering/driver-portal" component={DriverPortalPage} />

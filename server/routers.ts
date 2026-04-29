@@ -43,6 +43,7 @@ import { weddingsRouter } from "./weddingsRouter";
 import { taskRequestsRouter } from "./taskRequestsRouter";
 import { employeeTicketsRouter } from "./employeeTicketsRouter";
 import { timecardRouter } from "./timecardRouter";
+import { alcoholSafetyRouter } from "./alcoholSafetyRouter";
 
 export const appRouter = router({
   system: systemRouter,
@@ -53,6 +54,7 @@ export const appRouter = router({
   taskRequests: taskRequestsRouter,
   employeeTickets: employeeTicketsRouter,
   timecard: timecardRouter,
+  alcoholSafety: alcoholSafetyRouter,
 
   auth: router({
     me: publicProcedure.query((opts) => {

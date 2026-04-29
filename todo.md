@@ -562,3 +562,19 @@
 - [x] ApprovalPage: responsive padding + line item columns hidden on mobile
 - [x] BarDashboardPage, BarRecipesPage, OrdersListPage, PriceHistoryPage, VendorSettingsPage: responsive padding
 - [x] Save checkpoint and deploy
+
+## Alcohol Safety & Compliance (Bar Section)
+
+- [x] DB: alcohol_certifications table (employeeId, restaurantSlug, completedAt, expiresAt, quizScore, status)
+- [x] DB: alcohol_quiz_attempts table (employeeId, restaurantSlug, attemptedAt, score, passed, answers JSON)
+- [x] DB: alcohol_incidents table (restaurantSlug, date, time, employeeId, incidentType, description, outcome, idConfiscated, notes)
+- [x] Server: alcoholSafety tRPC router — certifications CRUD, quiz submit, incidents CRUD
+- [x] Server: quiz scoring logic (pass/fail threshold, auto-certify on pass)
+- [x] UI: AlcoholTrainingPage — WI-specific training content with interactive quiz
+- [x] UI: CertificationTrackerPage — employee list with color-coded cert status (green/yellow/red)
+- [x] UI: IncidentLogPage — log and view underage attempts, refusals, fake IDs, over-service
+- [x] UI: IDCheckingGuidelinesPage — visual reference for WI IDs, red flags for fakes
+- [x] UI: IntoxicationGuidelinesPage — signs of over-service, cut-off procedures
+- [x] Nav: Add Alcohol Safety section to Bar sidebar for both Sangrias and Tipsy Taco
+- [x] Tests: vitest for quiz scoring and certification logic
+- [x] Save checkpoint and deploy
