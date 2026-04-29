@@ -519,3 +519,27 @@
 - [x] Data model future-proofed for NFC/barcode scan-in (clockInAt, clockOutAt, scanDeviceId, entryMethod fields)
 - [x] Total: 128 tests passing, 0 TypeScript errors
 - [x] Save checkpoint and deploy
+
+## Time Cards — Excel + Photo (DONE) Upload
+
+- [ ] Server: add xlsx parsing to timecardRouter (same weekly grid format as CSV)
+- [ ] Server: add photo upload endpoint — upload image to S3, call LLM vision to extract timecard grid
+- [ ] Server: LLM prompt handles role abbreviations (S=Server, B=Bartender, H=Host, FS=Floor Server)
+- [ ] Server: return structured preview payload (same shape as CSV import result)
+- [ ] UI: extend file picker to accept .xlsx and .jpg/.png/.jpeg
+- [ ] UI: show editable preview table after upload (employee, day, start, end, role) before confirming
+- [ ] UI: allow user to edit/correct extracted rows inline before importing
+- [ ] Write tests for xlsx parser and photo extraction
+- [ ] Save checkpoint and deploy
+
+## Time Cards — Toast Comparison
+
+- [x] Server: parseToastPayrollCsv helper — extract employee name + total hours from Toast payroll export
+- [x] Server: compareTimecards procedure — accepts a weekStartDate + restaurantSlug, joins timecard_entries with Toast hours, returns per-employee diff
+- [x] Server: compareWithToast mutation — accepts Toast CSV base64 + weekStartDate, parses and returns comparison rows
+- [x] UI: Toast Comparison tab in TimeCardsPage
+- [x] UI: Summary bar — total employees with discrepancies, total hours diff, missing in Toast, missing in timecard
+- [x] UI: Per-employee table — name | Timecard Hours | Toast Hours | Difference | Status badge
+- [x] UI: Color coding — green (match), amber (>0.5h diff), red (>2h diff), grey (missing from one side)
+- [x] UI: Flag employees in timecard but not Toast, and employees in Toast but not timecard
+- [x] Write tests for Toast CSV parser and comparison logic
