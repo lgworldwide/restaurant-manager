@@ -8,9 +8,348 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Save, Upload, FileText, ImageIcon, CheckCircle2, AlertCircle } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  Search, Save, Upload, FileText, ImageIcon,
+  CheckCircle2, AlertCircle, FileSpreadsheet, X, Check,
+  ChevronDown, ChevronUp, Info,
+} from "lucide-react";
 import { RESTAURANTS, getWeekStart, getWeekLabel } from "@/lib/constants";
 import { toast } from "sonner";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface MatchedRow {
+  rawName: string;
+  rawPrice: string;
+  rawUnit: string;
+  rawSuPC?: string;
+  price: number;
+  itemId: number;
+  itemName: string;
+  matchScore: number;
+  matchMethod: "exact" | "fuzzy" | "llm";
+  selected: boolean;
+}
+
+interface PreviewResult {
+  matched: MatchedRow[];
+  unmatched: string[];
+  totalRows: number;
+  vendorId: number;
+  weekOf: string;
+  restaurantSlug: string;
+}
+
+// ─── Match confidence badge ───────────────────────────────────────────────────
+
+function MatchBadge({ method, score }: { method: string; score: number }) {
+  if (method === "exact") return <Badge className="bg-green-100 text-green-800 text-xs">Exact</Badge>;
+  if (method === "llm") return <Badge className="bg-purple-100 text-purple-800 text-xs">AI</Badge>;
+  if (score >= 0.8) return <Badge className="bg-blue-100 text-blue-800 text-xs">High</Badge>;
+  if (score >= 0.5) return <Badge className="bg-amber-100 text-amber-800 text-xs">Medium</Badge>;
+  return <Badge className="bg-red-100 text-red-800 text-xs">Low</Badge>;
+}
+
+// ─── File Upload Tab ──────────────────────────────────────────────────────────
+
+function FileUploadTab({
+  slug,
+  selectedVendorId,
+  weekOf,
+}: {
+  slug: string;
+  selectedVendorId: string;
+  weekOf: string;
+}) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [preview, setPreview] = useState<PreviewResult | null>(null);
+  const [rows, setRows] = useState<MatchedRow[]>([]);
+  const [confirming, setConfirming] = useState(false);
+  const [showUnmatched, setShowUnmatched] = useState(false);
+  const utils = trpc.useUtils();
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setFile(f);
+    setPreview(null);
+    setRows([]);
+  };
+
+  const handleUpload = async () => {
+    if (!selectedVendorId) { toast.error("Select a vendor first"); return; }
+    if (!file) { toast.error("Select a file first"); return; }
+
+    setLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("restaurantSlug", slug);
+      formData.append("vendorId", selectedVendorId);
+      formData.append("weekOf", weekOf);
+
+      const res = await fetch("/api/prices/upload-preview", {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Upload failed");
+
+      setPreview(data);
+      setRows(data.matched);
+      toast.success(`Parsed ${data.totalRows} rows — ${data.matched.length} matched`);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleRow = (idx: number) => {
+    setRows((prev) => prev.map((r, i) => i === idx ? { ...r, selected: !r.selected } : r));
+  };
+
+  const toggleAll = (val: boolean) => {
+    setRows((prev) => prev.map((r) => ({ ...r, selected: val })));
+  };
+
+  const handleConfirm = async () => {
+    if (!preview) return;
+    const selected = rows.filter((r) => r.selected);
+    if (!selected.length) { toast.error("No rows selected"); return; }
+
+    setConfirming(true);
+    try {
+      const res = await fetch("/api/prices/upload-confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          restaurantSlug: slug,
+          vendorId: parseInt(selectedVendorId),
+          weekOf,
+          rows: selected,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Confirm failed");
+
+      toast.success(`Imported ${data.saved} prices successfully`);
+      if (data.errors?.length) toast.warning(`${data.errors.length} rows had errors`);
+      utils.prices.forWeek.invalidate();
+      utils.prices.latestAll.invalidate();
+      // Reset
+      setFile(null);
+      setPreview(null);
+      setRows([]);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  const selectedCount = rows.filter((r) => r.selected).length;
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <FileSpreadsheet className="w-4 h-4 text-primary" />
+            Upload Vendor Price File
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="text-xs text-muted-foreground space-y-1">
+            <p>Upload a CSV or PDF price sheet exported from <strong>Sysco</strong>, <strong>PFG</strong>, or any vendor. The system will automatically match items to your inventory and update prices.</p>
+            <p className="text-muted-foreground/70">Supported formats: CSV, TSV, Excel (.xlsx/.xls), PDF</p>
+          </div>
+
+          {/* Drop zone */}
+          <div
+            className="border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:border-primary/50 hover:bg-muted/20 transition-colors"
+            onClick={() => fileInputRef.current?.click()}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const f = e.dataTransfer.files[0];
+              if (f) { setFile(f); setPreview(null); setRows([]); }
+            }}
+          >
+            {file ? (
+              <div className="flex items-center justify-center gap-3">
+                <FileSpreadsheet className="w-8 h-8 text-primary" />
+                <div className="text-left">
+                  <p className="text-sm font-medium">{file.name}</p>
+                  <p className="text-xs text-muted-foreground">{(file.size / 1024).toFixed(1)} KB</p>
+                </div>
+                <button
+                  className="ml-2 text-muted-foreground hover:text-destructive"
+                  onClick={(e) => { e.stopPropagation(); setFile(null); setPreview(null); setRows([]); if (fileInputRef.current) fileInputRef.current.value = ""; }}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <div>
+                <Upload className="w-10 h-10 mx-auto mb-2 text-muted-foreground/40" />
+                <p className="text-sm text-muted-foreground">Click or drag & drop a price file here</p>
+                <p className="text-xs text-muted-foreground/60 mt-1">CSV, TSV, XLSX, XLS, PDF — up to 20 MB</p>
+              </div>
+            )}
+          </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,.tsv,.txt,.xlsx,.xls,.pdf"
+            className="hidden"
+            onChange={handleFileChange}
+          />
+
+          <div className="flex justify-end">
+            <Button onClick={handleUpload} disabled={!file || loading || !selectedVendorId}>
+              {loading ? (
+                <><span className="animate-spin mr-2">⟳</span>Parsing & Matching…</>
+              ) : (
+                <><FileSpreadsheet className="w-3.5 h-3.5 mr-1.5" />Parse & Preview</>
+              )}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Preview results */}
+      {preview && rows.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm font-semibold">
+                Preview — {rows.length} items matched
+                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                  ({selectedCount} selected)
+                </span>
+              </CardTitle>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => toggleAll(true)}>
+                  <Check className="w-3 h-3 mr-1" />All
+                </Button>
+                <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => toggleAll(false)}>
+                  <X className="w-3 h-3 mr-1" />None
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={confirming || selectedCount === 0}
+                  onClick={handleConfirm}
+                  className="h-7"
+                >
+                  {confirming ? "Importing…" : `Import ${selectedCount} Prices`}
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            {/* Column headers */}
+            <div className="grid grid-cols-[2rem_1fr_1fr_5rem_5rem_4rem] gap-2 px-4 py-2 text-xs font-medium text-muted-foreground border-b border-border bg-muted/30">
+              <span></span>
+              <span>Vendor Item</span>
+              <span>Matched To</span>
+              <span className="text-right">Price</span>
+              <span>Unit</span>
+              <span>Match</span>
+            </div>
+            <div className="divide-y divide-border max-h-[480px] overflow-y-auto">
+              {rows.map((row, idx) => (
+                <div
+                  key={idx}
+                  className={`grid grid-cols-[2rem_1fr_1fr_5rem_5rem_4rem] gap-2 px-4 py-2.5 items-center text-sm cursor-pointer transition-colors ${
+                    row.selected ? "bg-primary/5 hover:bg-primary/10" : "opacity-50 hover:opacity-70 hover:bg-muted/20"
+                  }`}
+                  onClick={() => toggleRow(idx)}
+                >
+                  <div className="flex items-center justify-center">
+                    <div className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors ${
+                      row.selected ? "bg-primary border-primary" : "border-border"
+                    }`}>
+                      {row.selected && <Check className="w-2.5 h-2.5 text-primary-foreground" />}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs text-muted-foreground">{row.rawName}</p>
+                    {row.rawSuPC && <p className="text-xs text-muted-foreground/60">#{row.rawSuPC}</p>}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-sm">{row.itemName}</p>
+                  </div>
+                  <div className="text-right font-mono font-semibold text-sm">
+                    ${row.price.toFixed(2)}
+                  </div>
+                  <div className="text-xs text-muted-foreground truncate">{row.rawUnit || "—"}</div>
+                  <div>
+                    <MatchBadge method={row.matchMethod} score={row.matchScore} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Unmatched items */}
+      {preview && preview.unmatched.length > 0 && (
+        <Card className="border-amber-200 bg-amber-50/30">
+          <CardHeader className="pb-2">
+            <button
+              className="flex items-center justify-between w-full text-left"
+              onClick={() => setShowUnmatched((v) => !v)}
+            >
+              <CardTitle className="text-sm font-semibold text-amber-800 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4" />
+                {preview.unmatched.length} items could not be matched
+              </CardTitle>
+              {showUnmatched ? <ChevronUp className="w-4 h-4 text-amber-600" /> : <ChevronDown className="w-4 h-4 text-amber-600" />}
+            </button>
+          </CardHeader>
+          {showUnmatched && (
+            <CardContent className="pt-0">
+              <div className="flex flex-wrap gap-1.5">
+                {preview.unmatched.map((name, i) => (
+                  <span key={i} className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded">{name}</span>
+                ))}
+              </div>
+              <p className="text-xs text-amber-700 mt-2 flex items-center gap-1">
+                <Info className="w-3 h-3" />
+                These items are not in your master item list. Add them via the Item List page to import their prices in the future.
+              </p>
+            </CardContent>
+          )}
+        </Card>
+      )}
+
+      {/* Empty state after upload with no matches */}
+      {preview && rows.length === 0 && (
+        <Card className="border-destructive/30 bg-destructive/5">
+          <CardContent className="pt-4 flex items-center gap-3">
+            <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0" />
+            <div>
+              <p className="text-sm font-medium">No items could be matched</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                The file was parsed ({preview.totalRows} rows) but none matched your inventory. Check that the file is a price list with item names and prices, and that the correct vendor is selected.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// ─── Main page ────────────────────────────────────────────────────────────────
 
 export default function PriceEntryPage() {
   const params = useParams<{ slug: string }>();
@@ -27,6 +366,7 @@ export default function PriceEntryPage() {
   const [extracting, setExtracting] = useState(false);
   const [extractResult, setExtractResult] = useState<{ count: number; errors: string[] } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
   const { data: vendors } = trpc.vendors.list.useQuery();
   const { data: items, isLoading } = trpc.items.listByRestaurant.useQuery({ restaurantSlug: slug });
   const { data: existingPrices } = trpc.prices.forWeek.useQuery({ restaurantSlug: slug, weekOf });
@@ -35,26 +375,24 @@ export default function PriceEntryPage() {
   // Auto-select Sysco (code 'S') when vendors load
   useEffect(() => {
     if (vendors && vendors.length > 0 && !autoSelected) {
-      const sysco = vendors.find((v) => v.code === 'S');
-      if (sysco) {
-        setSelectedVendorId(String(sysco.id));
-        setAutoSelected(true);
-      }
+      const sysco = vendors.find((v) => v.code === "S");
+      if (sysco) { setSelectedVendorId(String(sysco.id)); setAutoSelected(true); }
     }
   }, [vendors, autoSelected]);
 
-  // When restaurant changes, reset auto-select so Sysco is re-selected
+  // When restaurant changes, reset auto-select
   useEffect(() => {
     setAutoSelected(false);
     setSelectedVendorId("");
     setManualPrices({});
   }, [slug]);
+
   const enterManual = trpc.prices.enterManual.useMutation({
     onSuccess: (data) => { toast.success(`Saved ${data.count} prices`); utils.prices.forWeek.invalidate(); utils.prices.latestAll.invalidate(); },
     onError: (e) => toast.error(e.message),
   });
   const enterBulk = trpc.prices.enterBulk.useMutation({
-    onSuccess: (data) => { toast.success(`Saved ${data.count} prices`); if (data.errors.length) toast.warning(data.errors.slice(0,3).join("\n")); utils.prices.forWeek.invalidate(); setBulkText(""); },
+    onSuccess: (data) => { toast.success(`Saved ${data.count} prices`); if (data.errors.length) toast.warning(data.errors.slice(0, 3).join("\n")); utils.prices.forWeek.invalidate(); setBulkText(""); },
     onError: (e) => toast.error(e.message),
   });
   const uploadImage = trpc.prices.uploadImage.useMutation();
@@ -62,6 +400,7 @@ export default function PriceEntryPage() {
     onSuccess: (data) => { setExtractResult({ count: data.count, errors: data.errors }); toast.success(`Extracted ${data.count} prices`); utils.prices.forWeek.invalidate(); setExtracting(false); },
     onError: (e) => { toast.error(e.message); setExtracting(false); },
   });
+
   const existingPriceMap = useMemo(() => {
     const map: Record<string, number> = {};
     for (const p of (existingPrices ?? [])) {
@@ -70,22 +409,28 @@ export default function PriceEntryPage() {
     }
     return map;
   }, [existingPrices]);
+
   const filtered = useMemo(() => {
     if (!items) return [];
     const q = search.toLowerCase();
     return items.filter((i) => i.name.toLowerCase().includes(q));
   }, [items, search]);
+
   const handleManualSave = () => {
     if (!selectedVendorId) { toast.error("Select a vendor first"); return; }
-    const prices = Object.entries(manualPrices).filter(([,p]) => p && parseFloat(p) > 0).map(([itemId, price]) => ({ itemId: parseInt(itemId), price }));
+    const prices = Object.entries(manualPrices)
+      .filter(([, p]) => p && parseFloat(p) > 0)
+      .map(([itemId, price]) => ({ itemId: parseInt(itemId), price }));
     if (!prices.length) { toast.error("Enter at least one price"); return; }
     enterManual.mutate({ restaurantSlug: slug, vendorId: parseInt(selectedVendorId), weekOf, prices });
   };
+
   const handleBulkSave = () => {
     if (!selectedVendorId) { toast.error("Select a vendor first"); return; }
     if (!bulkText.trim()) { toast.error("Paste price data first"); return; }
     enterBulk.mutate({ restaurantSlug: slug, vendorId: parseInt(selectedVendorId), weekOf, rawData: bulkText });
   };
+
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; if (!file) return;
     setImageFile(file); setExtractResult(null);
@@ -93,6 +438,7 @@ export default function PriceEntryPage() {
     reader.onload = (ev) => setImagePreview(ev.target?.result as string);
     reader.readAsDataURL(file);
   };
+
   const handleExtract = async () => {
     if (!selectedVendorId) { toast.error("Select a vendor first"); return; }
     if (!imageFile) { toast.error("Upload an image first"); return; }
@@ -107,7 +453,9 @@ export default function PriceEntryPage() {
       reader.readAsDataURL(imageFile);
     } catch (e: any) { toast.error(e.message); setExtracting(false); }
   };
+
   const selectedVendor = vendors?.find((v) => v.id === parseInt(selectedVendorId));
+
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-5">
       <div className="flex items-center justify-between">
@@ -116,6 +464,8 @@ export default function PriceEntryPage() {
           <p className="text-sm text-muted-foreground mt-0.5">{getWeekLabel(weekOf)}</p>
         </div>
       </div>
+
+      {/* Vendor + week selector */}
       <Card>
         <CardContent className="pt-4">
           <div className="flex items-center gap-4">
@@ -139,12 +489,22 @@ export default function PriceEntryPage() {
           </div>
         </CardContent>
       </Card>
-      <Tabs defaultValue="manual">
-        <TabsList className="grid w-full grid-cols-3">
+
+      {/* Tabs */}
+      <Tabs defaultValue="file">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="file"><FileSpreadsheet className="w-3.5 h-3.5 mr-1.5" />File Upload</TabsTrigger>
           <TabsTrigger value="manual"><FileText className="w-3.5 h-3.5 mr-1.5" />Manual Entry</TabsTrigger>
           <TabsTrigger value="bulk"><Upload className="w-3.5 h-3.5 mr-1.5" />Bulk Paste</TabsTrigger>
           <TabsTrigger value="image"><ImageIcon className="w-3.5 h-3.5 mr-1.5" />Image Upload</TabsTrigger>
         </TabsList>
+
+        {/* ── File Upload tab ── */}
+        <TabsContent value="file" className="space-y-3">
+          <FileUploadTab slug={slug} selectedVendorId={selectedVendorId} weekOf={weekOf} />
+        </TabsContent>
+
+        {/* ── Manual Entry tab ── */}
         <TabsContent value="manual" className="space-y-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -161,13 +521,12 @@ export default function PriceEntryPage() {
             </CardHeader>
             <CardContent className="p-0">
               {isLoading ? (
-                <div className="p-4 space-y-2">{Array.from({length:10}).map((_,i)=><Skeleton key={i} className="h-10 w-full"/>)}</div>
+                <div className="p-4 space-y-2">{Array.from({ length: 10 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
               ) : (
                 <div className="divide-y divide-border">
                   {filtered.map((item, idx) => {
                     const existingKey = selectedVendorId ? `${item.id}-${selectedVendorId}` : null;
                     const existingPrice = existingKey ? existingPriceMap[existingKey] : null;
-                    // Show existing price as the input value if user hasn't overridden it
                     const userEdited = manualPrices[item.id] !== undefined;
                     const displayValue = userEdited ? (manualPrices[item.id] ?? "") : (existingPrice ? existingPrice.toFixed(2) : "");
                     const hasPrice = existingPrice !== null && existingPrice !== undefined;
@@ -178,7 +537,7 @@ export default function PriceEntryPage() {
                         {hasPrice && !userEdited && <span className="text-xs text-green-600 font-medium">✓</span>}
                         <span className="text-sm text-muted-foreground">$</span>
                         <Input type="number" min="0" step="0.01" placeholder="0.00" value={displayValue}
-                          onChange={(e) => setManualPrices((prev) => ({...prev, [item.id]: e.target.value}))}
+                          onChange={(e) => setManualPrices((prev) => ({ ...prev, [item.id]: e.target.value }))}
                           className={`w-28 text-right h-8 text-sm ${hasPrice ? "border-green-400/60 bg-green-50/30" : ""}`} disabled={!selectedVendorId}
                         />
                       </div>
@@ -189,6 +548,8 @@ export default function PriceEntryPage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* ── Bulk Paste tab ── */}
         <TabsContent value="bulk" className="space-y-3">
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">Paste Price Data</CardTitle></CardHeader>
@@ -203,6 +564,8 @@ export default function PriceEntryPage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* ── Image Upload tab ── */}
         <TabsContent value="image" className="space-y-3">
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">Upload Price List Image</CardTitle></CardHeader>
@@ -233,7 +596,7 @@ export default function PriceEntryPage() {
                   {extractResult.count > 0 ? <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" /> : <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />}
                   <div>
                     <p className="font-medium">Extracted {extractResult.count} prices</p>
-                    {extractResult.errors.length > 0 && <p className="text-xs mt-1">{extractResult.errors.slice(0,3).join(", ")}{extractResult.errors.length > 3 ? ` +${extractResult.errors.length-3} more` : ""}</p>}
+                    {extractResult.errors.length > 0 && <p className="text-xs mt-1">{extractResult.errors.slice(0, 3).join(", ")}{extractResult.errors.length > 3 ? ` +${extractResult.errors.length - 3} more` : ""}</p>}
                   </div>
                 </div>
               )}

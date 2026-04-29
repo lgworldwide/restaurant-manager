@@ -8,6 +8,7 @@ import { registerCateringUploadRoutes } from "../cateringUpload";
 import { registerCOGSUploadRoutes } from "../cogsUpload";
 import { registerInventoryUploadRoutes } from "../inventoryUpload";
 import { registerRecipeUploadRoutes } from "../recipeUpload";
+import { registerPriceUploadRoutes } from "../priceUpload";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -44,6 +45,7 @@ async function startServer() {
   registerCOGSUploadRoutes(app);
   registerInventoryUploadRoutes(app);
   registerRecipeUploadRoutes(app);
+  registerPriceUploadRoutes(app);
   // tRPC API
   app.use(
     "/api/trpc",

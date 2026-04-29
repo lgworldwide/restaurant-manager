@@ -478,3 +478,16 @@
 - [x] Replace map with WeddingTimeline component: month-grouped card grid, color-coded left border, days-until badge
 - [x] Remove MapView import and all Google Maps code from WeddingHubPage
 - [x] Save checkpoint and deploy
+
+## Vendor Price File Upload (CSV / PDF)
+
+- [x] Server: priceUpload.ts — POST /api/prices/upload-preview (parse CSV/TSV/XLSX/PDF, fuzzy-match items, LLM fallback for low-confidence rows, return preview payload)
+- [x] Server: POST /api/prices/upload-confirm (commit selected rows to priceEntries)
+- [x] Register priceUpload routes in server/_core/index.ts
+- [x] UI: File Upload tab added as default tab on Enter Prices page
+- [x] UI: Drag-and-drop / click file picker (CSV, TSV, XLSX, XLS, PDF up to 20 MB)
+- [x] UI: Preview table — vendor item name, matched DB item, price, unit, match badge (Exact / High / Medium / AI)
+- [x] UI: Select/deselect individual rows or all/none before confirming import
+- [x] UI: Unmatched items shown in collapsible amber section with guidance
+- [x] Vitest: 21 tests for parsing helpers (normalise, tokenScore, bestMatch, parseCsvText, extractRows, detectCol)
+- [x] Save checkpoint and deploy
