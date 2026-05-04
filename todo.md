@@ -578,3 +578,17 @@
 - [x] Nav: Add Alcohol Safety section to Bar sidebar for both Sangrias and Tipsy Taco
 - [x] Tests: vitest for quiz scoring and certification logic
 - [x] Save checkpoint and deploy
+
+## Dashboard Redesign — Live Control Center
+
+- [x] Uses existing tRPC procedures (no new server procedure needed — queries compose client-side)
+- [x] Section 1: Staffing Now — clocked-in employees, coming in today, open shifts needing coverage
+- [x] Section 2: Employee Tickets — open/unresolved with priority badges and color-coded dots
+- [x] Section 3: Tasks — due today, overdue, assigned to whom, sorted by urgency
+- [x] Section 4: Catering Today — events + weddings scheduled, status, venue/time, guest count
+- [x] Section 5: Delivery Schedule — expected deliveries, vendor, received/pending status
+- [x] Section 6: Checklist Completion — opening/closing tasks done today with percentage
+- [x] Section 7: Alerts — expired alcohol certs, inventory below par, recent incidents
+- [x] Mobile-friendly, color-coded, real-time feel
+- [x] 157 tests passing, 0 TypeScript errors
+- [x] Save checkpoint and deploy
