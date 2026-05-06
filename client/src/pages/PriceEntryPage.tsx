@@ -206,14 +206,14 @@ function FileUploadTab({
               <div>
                 <Upload className="w-10 h-10 mx-auto mb-2 text-muted-foreground/40" />
                 <p className="text-sm text-muted-foreground">Click or drag & drop a price file here</p>
-                <p className="text-xs text-muted-foreground/60 mt-1">CSV, TSV, XLSX, XLS, PDF — up to 20 MB</p>
+                <p className="text-xs text-muted-foreground/60 mt-1">CSV, TSV, XLSX, XLS, PDF, or photo (JPG/PNG) for Martin Produce — up to 20 MB</p>
               </div>
             )}
           </div>
           <input
             ref={fileInputRef}
             type="file"
-            accept=".csv,.tsv,.txt,.xlsx,.xls,.pdf"
+            accept=".csv,.tsv,.txt,.xlsx,.xls,.pdf,.jpg,.jpeg,.png,.webp"
             className="hidden"
             onChange={handleFileChange}
           />

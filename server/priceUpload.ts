@@ -3,10 +3,13 @@
  * Express routes for uploading vendor price files with auto-detection.
  *
  * Supported vendors:
- *   1. SYSCO — H/F/P row format (Shop List, Shop History exports)
- *   2. PFG — CSV with "Product Number" header or PFG-style short codes
- *   3. Greco — PDF (pdftotext -layout) or Excel
- *   4. Generic/Martin Bros — fallback column detection
+ *   1. SYSCO — H/F/P row format (Shop List, Shop History, Purchase History exports)
+ *   2. PFG / PFS Shawano — CSV with "PFS Shawano" or "Order Guide" header metadata,
+ *      or header row containing "Category Name" + "Product Number" + "Pack Size"
+ *   3. Greco & Sons — PDF (pdftotext -layout), Excel, or headerless CSV with
+ *      ALL CAPS descriptions and numeric category codes
+ *   4. Martin Produce — photo/image upload with AI vision extraction (Spanish products)
+ *   5. Generic/Martin Bros — fallback column detection for unknown CSV/Excel
  *
  * POST /api/prices/upload-preview  — parse file, auto-detect vendor, return matched rows
  * POST /api/prices/upload-confirm  — commit the confirmed rows to priceEntries
@@ -41,11 +44,12 @@ interface ParsedRow {
   rawPackSize?: string;
   price: number | null;
   priceType?: "case" | "split" | "per_lb" | "unit";
+  pricedByWeight?: boolean;
 }
 
 interface DbItem { id: number; name: string; }
 
-type DetectedVendor = "sysco" | "pfg" | "greco" | "generic";
+export type DetectedVendor = "sysco" | "pfg" | "greco" | "martin_produce" | "generic";
 
 // ─── Text helpers ─────────────────────────────────────────────────────────────
 
@@ -78,122 +82,8 @@ export function bestMatch(
   return best && best.score >= 0.25 ? best : null;
 }
 
-// ─── Sysco H/F/P format parser ───────────────────────────────────────────────
+// ─── CSV line parser ─────────────────────────────────────────────────────────
 
-/**
- * Detect if a CSV text uses Sysco's H/F/P row format.
- * - First data row starts with "H" (header metadata)
- * - Second row starts with "F" and contains "SUPC"
- * - Data rows start with "P"
- */
-export function isSyscoCsv(text: string): boolean {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 3) return false;
-
-  // Parse first cell of each line
-  const firstCells = lines.slice(0, 3).map((l) => {
-    const match = l.match(/^"?([A-Z])"?/);
-    return match ? match[1] : "";
-  });
-
-  // Pattern: H, F, P
-  if (firstCells[0] === "H" && firstCells[1] === "F" && firstCells[2] === "P") return true;
-
-  // Alternative: check if second row contains SUPC
-  if (lines[1] && lines[1].toUpperCase().includes("SUPC")) return true;
-
-  return false;
-}
-
-/**
- * Parse Sysco H/F/P format CSV.
- * Row structure (from "F" row):
- *   Col 0: Row type (H/F/P)
- *   Col 1: SUPC
- *   Col 2: Case Qty
- *   Col 3: Split Qty
- *   Col 4: Code
- *   Col 5: Item Status
- *   Col 6: Replaced Item
- *   Col 7: Pack
- *   Col 8: Size
- *   Col 9: Unit
- *   Col 10: Brand
- *   Col 11: Mfr #
- *   Col 12: Desc
- *   Col 13: Cat (Category)
- *   Col 14: Case $
- *   Col 15: Split $
- *   Col 16: Per Lb
- */
-export function parseSyscoCsv(text: string): ParsedRow[] {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  const rows: ParsedRow[] = [];
-
-  for (const line of lines) {
-    // Parse CSV with proper quote handling
-    const cells = parseCsvLine(line);
-    if (!cells.length || cells[0] !== "P") continue;
-
-    const supc = (cells[1] ?? "").trim();
-    const pack = (cells[7] ?? "").trim();
-    const size = (cells[8] ?? "").trim();
-    const unit = (cells[9] ?? "").trim();
-    const brand = (cells[10] ?? "").trim();
-    const desc = (cells[12] ?? "").trim();
-    const category = (cells[13] ?? "").trim();
-    const casePriceStr = (cells[14] ?? "").trim();
-    const splitPriceStr = (cells[15] ?? "").trim();
-    const perLbStr = (cells[16] ?? "").trim();
-
-    if (!desc) continue;
-
-    // Determine best price: prefer Case $, then Split $, then Per Lb
-    let price: number | null = null;
-    let rawPriceStr = "";
-    let priceType: "case" | "split" | "per_lb" = "case";
-
-    const casePrice = parseFloat(casePriceStr.replace(/[$,]/g, ""));
-    const splitPrice = parseFloat(splitPriceStr.replace(/[$,]/g, ""));
-    const perLb = perLbStr.toUpperCase() === "Y" ? null : parseFloat(perLbStr.replace(/[$,]/g, ""));
-
-    if (casePrice > 0) {
-      price = casePrice;
-      rawPriceStr = casePriceStr;
-      priceType = "case";
-    } else if (splitPrice > 0) {
-      price = splitPrice;
-      rawPriceStr = splitPriceStr;
-      priceType = "split";
-    } else if (perLb && perLb > 0) {
-      price = perLb;
-      rawPriceStr = perLbStr;
-      priceType = "per_lb";
-    }
-
-    // Build pack size string
-    const packSize = [pack, size].filter(Boolean).join(" x ");
-    const rawUnit = [packSize, unit].filter(Boolean).join(" ");
-
-    rows.push({
-      rawName: desc,
-      rawPrice: rawPriceStr,
-      rawUnit,
-      rawSuPC: supc || undefined,
-      rawBrand: brand || undefined,
-      rawCategory: category || undefined,
-      rawPackSize: packSize || undefined,
-      price,
-      priceType,
-    });
-  }
-
-  return rows;
-}
-
-/**
- * Parse a single CSV line with proper quote handling.
- */
 function parseCsvLine(line: string): string[] {
   const cells: string[] = [];
   let current = "";
@@ -219,30 +109,400 @@ function parseCsvLine(line: string): string[] {
   return cells;
 }
 
-// ─── PFG detection ───────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+// 1. SYSCO H/F/P format
+// ═══════════════════════════════════════════════════════════════════════════════
+
+export function isSyscoCsv(text: string): boolean {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 3) return false;
+
+  const firstCells = lines.slice(0, 3).map((l) => {
+    const match = l.match(/^"?([A-Z])"?/);
+    return match ? match[1] : "";
+  });
+
+  if (firstCells[0] === "H" && firstCells[1] === "F" && firstCells[2] === "P") return true;
+  if (lines[1] && lines[1].toUpperCase().includes("SUPC")) return true;
+
+  return false;
+}
+
+export function parseSyscoCsv(text: string): ParsedRow[] {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  const rows: ParsedRow[] = [];
+
+  for (const line of lines) {
+    const cells = parseCsvLine(line);
+    if (!cells.length || cells[0] !== "P") continue;
+
+    const supc = (cells[1] ?? "").trim();
+    const pack = (cells[7] ?? "").trim();
+    const size = (cells[8] ?? "").trim();
+    const unit = (cells[9] ?? "").trim();
+    const brand = (cells[10] ?? "").trim();
+    const desc = (cells[12] ?? "").trim();
+    const category = (cells[13] ?? "").trim();
+    const casePriceStr = (cells[14] ?? "").trim();
+    const splitPriceStr = (cells[15] ?? "").trim();
+    const perLbStr = (cells[16] ?? "").trim();
+
+    if (!desc) continue;
+
+    let price: number | null = null;
+    let rawPriceStr = "";
+    let priceType: "case" | "split" | "per_lb" = "case";
+
+    const casePrice = parseFloat(casePriceStr.replace(/[$,]/g, ""));
+    const splitPrice = parseFloat(splitPriceStr.replace(/[$,]/g, ""));
+    const perLbFlag = perLbStr.toUpperCase() === "Y";
+
+    if (casePrice > 0) {
+      price = casePrice;
+      rawPriceStr = casePriceStr;
+      priceType = "case";
+    } else if (splitPrice > 0) {
+      price = splitPrice;
+      rawPriceStr = splitPriceStr;
+      priceType = "split";
+    } else if (!perLbFlag) {
+      const perLbVal = parseFloat(perLbStr.replace(/[$,]/g, ""));
+      if (perLbVal > 0) {
+        price = perLbVal;
+        rawPriceStr = perLbStr;
+        priceType = "per_lb";
+      }
+    }
+
+    const packSize = [pack, size].filter(Boolean).join(" x ");
+    const rawUnit = [packSize, unit].filter(Boolean).join(" ");
+
+    rows.push({
+      rawName: desc,
+      rawPrice: rawPriceStr,
+      rawUnit,
+      rawSuPC: supc || undefined,
+      rawBrand: brand || undefined,
+      rawCategory: category || undefined,
+      rawPackSize: packSize || undefined,
+      price,
+      priceType,
+      pricedByWeight: perLbFlag,
+    });
+  }
+
+  return rows;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// 2. PFG / PFS Shawano format
+// ═══════════════════════════════════════════════════════════════════════════════
 
 export function isPfgCsv(text: string): boolean {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  if (!lines.length) return false;
-  const headerLine = lines[0].toLowerCase();
-  if (headerLine.includes("product number") || headerLine.includes("product code")) return true;
+  const lines = text.split(/\r?\n/);
+  // Check first 10 lines for PFG metadata markers
+  const headerBlock = lines.slice(0, 10).join("\n").toLowerCase();
+
+  // Detection: "PFS Shawano" or "Order Guide" or "Order List" in first few rows
+  if (headerBlock.includes("pfs shawano") || headerBlock.includes("pfs-shawano")) return true;
+  if (headerBlock.includes("order guide") || headerBlock.includes("order list")) return true;
+
+  // Or header row contains "Category Name" + "Product Number" + "Pack Size"
+  for (let i = 0; i < Math.min(lines.length, 10); i++) {
+    const lower = lines[i].toLowerCase();
+    if (lower.includes("category name") && lower.includes("product number") && lower.includes("pack size")) return true;
+  }
+
   // PFG-style short codes in first few data rows (e.g., "KG066", "DR422")
   const pfgCodePattern = /^"?[A-Z]{2}\d{3}"?/;
   let pfgMatches = 0;
-  for (let i = 1; i < Math.min(lines.length, 6); i++) {
-    if (pfgCodePattern.test(lines[i])) pfgMatches++;
+  for (let i = 1; i < Math.min(lines.length, 10); i++) {
+    if (pfgCodePattern.test(lines[i].trim())) pfgMatches++;
   }
-  return pfgMatches >= 2;
+  if (pfgMatches >= 2) return true;
+
+  return false;
 }
 
-// ─── Generic CSV / TSV helpers ───────────────────────────────────────────────
+export function parsePfgCsv(text: string): ParsedRow[] {
+  const lines = text.split(/\r?\n/);
+  const rows: ParsedRow[] = [];
+
+  // Find the header row — contains "Category Name" or "Product Description" or "Product Number"
+  let headerIdx = -1;
+  for (let i = 0; i < Math.min(lines.length, 15); i++) {
+    const lower = lines[i].toLowerCase();
+    if (
+      (lower.includes("category name") || lower.includes("product description")) &&
+      (lower.includes("product number") || lower.includes("price"))
+    ) {
+      headerIdx = i;
+      break;
+    }
+  }
+
+  if (headerIdx === -1) return [];
+
+  // Parse header
+  const headerCells = parseCsvLine(lines[headerIdx]);
+  const colMap: Record<string, number> = {};
+  headerCells.forEach((cell, idx) => {
+    colMap[cell.trim().toLowerCase()] = idx;
+  });
+
+  // Column indices
+  const catIdx = colMap["category name"] ?? -1;
+  const customDescIdx = colMap["custom product description"] ?? -1;
+  const descIdx = colMap["product description"] ?? -1;
+  const brandIdx = colMap["brand"] ?? -1;
+  const customNumIdx = colMap["custom product number"] ?? -1;
+  const prodNumIdx = colMap["product number"] ?? -1;
+  const packSizeIdx = colMap["pack size"] ?? -1;
+  const uomIdx = colMap["uom"] ?? -1;
+  const priceIdx = colMap["price"] ?? -1;
+  const lastPurchaseIdx = colMap["last purchase (qty & date)"] ?? colMap["last purchase"] ?? -1;
+
+  // Parse data rows
+  for (let i = headerIdx + 1; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    // Skip footer lines
+    if (line.toLowerCase().startsWith("generated:") || line.toLowerCase().startsWith("disclaimer:")) continue;
+
+    const cells = parseCsvLine(line);
+
+    // Get description: prefer custom, then standard, then category (if category is the first column)
+    let desc = customDescIdx >= 0 ? (cells[customDescIdx] ?? "").trim() : "";
+    if (!desc) desc = descIdx >= 0 ? (cells[descIdx] ?? "").trim() : "";
+    if (!desc && catIdx === 0) desc = (cells[0] ?? "").trim(); // Category Name is first column = product name
+    if (!desc) continue;
+
+    const category = catIdx >= 0 ? (cells[catIdx] ?? "").trim() : "";
+    const brand = brandIdx >= 0 ? (cells[brandIdx] ?? "").trim() : "";
+    const prodNum = prodNumIdx >= 0 ? (cells[prodNumIdx] ?? "").trim() : "";
+    const customNum = customNumIdx >= 0 ? (cells[customNumIdx] ?? "").trim() : "";
+    const packSize = packSizeIdx >= 0 ? (cells[packSizeIdx] ?? "").trim() : "";
+    const uom = uomIdx >= 0 ? (cells[uomIdx] ?? "").trim() : "";
+    const rawPriceStr = priceIdx >= 0 ? (cells[priceIdx] ?? "").trim() : "";
+
+    // Parse price — may have $ prefix and /lb suffix
+    let pricedByWeight = false;
+    let priceClean = rawPriceStr.replace(/^\$/, "").trim();
+    if (priceClean.toLowerCase().endsWith("/lb")) {
+      pricedByWeight = true;
+      priceClean = priceClean.replace(/\/lb$/i, "").trim();
+    }
+    const price = parseFloat(priceClean.replace(/,/g, ""));
+
+    const rawUnit = [packSize, uom].filter(Boolean).join(" ");
+    const itemCode = customNum || prodNum;
+
+    rows.push({
+      rawName: desc,
+      rawPrice: rawPriceStr,
+      rawUnit,
+      rawSuPC: itemCode || undefined,
+      rawBrand: brand || undefined,
+      rawCategory: category || undefined,
+      rawPackSize: packSize || undefined,
+      price: price > 0 ? price : null,
+      priceType: pricedByWeight ? "per_lb" : "case",
+      pricedByWeight,
+    });
+  }
+
+  return rows;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// 3. GRECO & Sons — headerless CSV with ALL CAPS, numeric category codes
+// ═══════════════════════════════════════════════════════════════════════════════
+
+export function isGrecoCsv(text: string): boolean {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 3) return false;
+
+  // Greco headerless format: rows have pattern like:
+  // ITEMNUM,DESCRIPTION,##,CATEGORY,UNIT,PRICE,Y/N
+  // Item numbers are short numeric, descriptions are ALL CAPS, last col is Y or N
+  let grecoMatches = 0;
+  for (let i = 0; i < Math.min(lines.length, 10); i++) {
+    const cells = parseCsvLine(lines[i]);
+    if (cells.length < 6) continue;
+
+    const itemNum = cells[0].trim();
+    const desc = cells[1].trim();
+    const lastCell = cells[cells.length - 1].trim().toUpperCase();
+
+    // Item number is numeric (or short alphanumeric), desc is ALL CAPS, last cell is Y or N
+    const isNumericCode = /^\d{3,6}$/.test(itemNum);
+    const isAllCaps = desc.length > 3 && desc === desc.toUpperCase() && /[A-Z]/.test(desc);
+    const isYN = lastCell === "Y" || lastCell === "N";
+
+    if (isNumericCode && isAllCaps && isYN) grecoMatches++;
+  }
+
+  return grecoMatches >= 2;
+}
+
+export function parseGrecoCsv(text: string): ParsedRow[] {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  const rows: ParsedRow[] = [];
+
+  for (const line of lines) {
+    const cells = parseCsvLine(line);
+    if (cells.length < 6) continue;
+
+    // Skip if first cell looks like a header
+    const firstCell = cells[0].trim();
+    if (firstCell.toLowerCase() === "item number" || firstCell.toLowerCase() === "sequence") continue;
+
+    // Format: ItemNumber, Description, PackSizeCode, Category, Unit, Price, PricedByWeight
+    // But category may contain commas embedded (e.g., "04GRECO,MTSTOCK" or "22,SPICES")
+    // Strategy: work from both ends since we know last col is Y/N and second-to-last is price
+
+    const lastIdx = cells.length - 1;
+    const pricedByWeightStr = cells[lastIdx].trim().toUpperCase();
+    const isYN = pricedByWeightStr === "Y" || pricedByWeightStr === "N";
+
+    if (!isYN) continue;
+
+    const pricedByWeight = pricedByWeightStr === "Y";
+
+    // Price is the cell before Y/N
+    const rawPriceStr = cells[lastIdx - 1].trim();
+    const price = parseFloat(rawPriceStr.replace(/[$,]/g, ""));
+    if (!price || price <= 0) continue;
+
+    // Unit is the cell before price
+    const unit = cells[lastIdx - 2].trim();
+
+    // Item number is first cell
+    const itemNum = firstCell;
+
+    // Description is second cell
+    const desc = cells[1].trim();
+    if (!desc) continue;
+
+    // Pack size code is third cell (numeric code)
+    const packCode = cells[2].trim();
+
+    // Category is everything between pack code and unit (cells 3 to lastIdx-3)
+    const categoryParts: string[] = [];
+    for (let i = 3; i <= lastIdx - 3; i++) {
+      if (cells[i].trim()) categoryParts.push(cells[i].trim());
+    }
+    const category = categoryParts.join(",");
+
+    rows.push({
+      rawName: desc,
+      rawPrice: rawPriceStr,
+      rawUnit: unit,
+      rawSuPC: itemNum || undefined,
+      rawBrand: undefined,
+      rawCategory: category || undefined,
+      rawPackSize: packCode || undefined,
+      price,
+      priceType: "unit",
+      pricedByWeight,
+    });
+  }
+
+  return rows;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// 4. Martin Produce — AI vision extraction from photo
+// ═══════════════════════════════════════════════════════════════════════════════
+
+async function extractPricesFromImage(buffer: Buffer, mimeType: string): Promise<ParsedRow[]> {
+  const base64 = buffer.toString("base64");
+
+  const response = await invokeLLM({
+    messages: [
+      {
+        role: "system",
+        content: `You are a data extraction assistant specializing in vendor price sheets. Extract ALL product items and their prices from the provided image. The image may be a photographed price sheet from Martin Produce or similar vendors. Products may be in SPANISH. The sheet may have a multi-column layout (e.g., 3 columns across). Extract every product you can see. Return valid JSON only.`,
+      },
+      {
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: "Extract all product names and prices from this vendor price sheet image. Include item codes if visible. Products may be in Spanish (e.g., TOMATE, LECHUGA, AGUACATE). Prices are numeric values. Include the unit/pack size if visible (e.g., 25LB, 24PZ, GRANDE).",
+          },
+          {
+            type: "image_url",
+            image_url: {
+              url: `data:${mimeType};base64,${base64}`,
+              detail: "high",
+            },
+          },
+        ] as any,
+      },
+    ],
+    response_format: {
+      type: "json_schema",
+      json_schema: {
+        name: "price_extraction",
+        strict: true,
+        schema: {
+          type: "object",
+          properties: {
+            vendor: { type: "string", description: "Detected vendor name from the image" },
+            rows: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  name: { type: "string", description: "Product name (may be in Spanish)" },
+                  price: { type: "number", description: "Price as a number" },
+                  unit: { type: "string", description: "Pack size or unit (e.g., 25LB, 24PZ, CASE)" },
+                  itemCode: { type: "string", description: "Item code/number if visible, empty string if not" },
+                  category: { type: "string", description: "Category if visible, empty string if not" },
+                },
+                required: ["name", "price", "unit", "itemCode", "category"],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: ["vendor", "rows"],
+          additionalProperties: false,
+        },
+      },
+    },
+  });
+
+  const content = response.choices?.[0]?.message?.content ?? "";
+  const parsed = JSON.parse(typeof content === "string" ? content : JSON.stringify(content));
+
+  const rows: ParsedRow[] = [];
+  for (const r of (parsed.rows ?? [])) {
+    if (r.name && r.price > 0) {
+      rows.push({
+        rawName: r.name,
+        rawPrice: String(r.price),
+        rawUnit: r.unit ?? "",
+        rawSuPC: r.itemCode || undefined,
+        rawCategory: r.category || undefined,
+        price: r.price,
+        priceType: "unit",
+      });
+    }
+  }
+
+  return rows;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// 5. Generic CSV / TSV helpers (fallback)
+// ═══════════════════════════════════════════════════════════════════════════════
 
 export function parseCsvText(text: string): Record<string, string>[] {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) return [];
   const delim = lines[0].includes("\t") ? "\t" : ",";
 
-  // Use proper CSV parsing for quoted fields
   const parseRow = (line: string): string[] => {
     if (delim === "\t") return line.split("\t").map((v) => v.trim().replace(/^"|"$/g, ""));
     return parseCsvLine(line);
@@ -296,7 +556,13 @@ export function extractRows(rows: Record<string, string>[]): ParsedRow[] {
     const rawBrand = brandCol ? String(row[brandCol] ?? "").trim() : undefined;
     const rawCategory = catCol ? String(row[catCol] ?? "").trim() : undefined;
 
-    const cleaned = rawPriceStr.replace(/[$,\s]/g, "");
+    let pricedByWeight = false;
+    let cleaned = rawPriceStr.replace(/^\$/, "").trim();
+    if (cleaned.toLowerCase().endsWith("/lb")) {
+      pricedByWeight = true;
+      cleaned = cleaned.replace(/\/lb$/i, "").trim();
+    }
+    cleaned = cleaned.replace(/[$,\s]/g, "");
     const price = cleaned ? parseFloat(cleaned) : null;
 
     result.push({
@@ -307,6 +573,7 @@ export function extractRows(rows: Record<string, string>[]): ParsedRow[] {
       rawBrand,
       rawCategory,
       price: price && price > 0 ? price : null,
+      pricedByWeight,
     });
   }
   return result;
@@ -320,7 +587,6 @@ export function parseExcelBuffer(buf: Buffer): { rows: ParsedRow[]; vendor: Dete
   if (!sheetName) return { rows: [], vendor: "generic" };
   const sheet = workbook.Sheets[sheetName];
 
-  // Use header:1 to get raw arrays first so we can find the real header row
   const rawArrays = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, defval: "" });
 
   // Check if this is Sysco format in Excel (H/F/P rows)
@@ -328,7 +594,6 @@ export function parseExcelBuffer(buf: Buffer): { rows: ParsedRow[]; vendor: Dete
     const firstCell = String(rawArrays[0]?.[0] ?? "").trim();
     const secondRowJoined = (rawArrays[1] ?? []).join(",").toUpperCase();
     if (firstCell === "H" && secondRowJoined.includes("SUPC")) {
-      // It's Sysco format in Excel — reconstruct as CSV and parse
       const csvText = rawArrays.map((row) =>
         row.map((cell: any) => `"${String(cell).replace(/"/g, '""')}"`).join(",")
       ).join("\n");
@@ -336,7 +601,34 @@ export function parseExcelBuffer(buf: Buffer): { rows: ParsedRow[]; vendor: Dete
     }
   }
 
-  // Find the header row — look for a row containing "Description" or "Item"
+  // Check if this is PFG format in Excel
+  const firstTenRows = rawArrays.slice(0, 10).map((r) => (r ?? []).join(" ").toLowerCase());
+  const headerBlock = firstTenRows.join("\n");
+  if (headerBlock.includes("pfs shawano") || headerBlock.includes("order guide") || headerBlock.includes("order list")) {
+    const csvText = rawArrays.map((row) =>
+      row.map((cell: any) => `"${String(cell).replace(/"/g, '""')}"`).join(",")
+    ).join("\n");
+    return { rows: parsePfgCsv(csvText), vendor: "pfg" };
+  }
+  // PFG header detection
+  for (const rowText of firstTenRows) {
+    if (rowText.includes("category name") && rowText.includes("product number") && rowText.includes("pack size")) {
+      const csvText = rawArrays.map((row) =>
+        row.map((cell: any) => `"${String(cell).replace(/"/g, '""')}"`).join(",")
+      ).join("\n");
+      return { rows: parsePfgCsv(csvText), vendor: "pfg" };
+    }
+  }
+
+  // Check if this is Greco format (headerless, ALL CAPS, numeric codes)
+  const grecoTestText = rawArrays.map((row) =>
+    row.map((cell: any) => `${String(cell)}`).join(",")
+  ).join("\n");
+  if (isGrecoCsv(grecoTestText)) {
+    return { rows: parseGrecoCsv(grecoTestText), vendor: "greco" };
+  }
+
+  // Find the header row
   let headerRowIdx = 0;
   for (let i = 0; i < Math.min(rawArrays.length, 10); i++) {
     const row = rawArrays[i];
@@ -347,13 +639,11 @@ export function parseExcelBuffer(buf: Buffer): { rows: ParsedRow[]; vendor: Dete
     }
   }
 
-  // Re-read using the detected header row
   const rows = XLSX.utils.sheet_to_json<Record<string, string | number>>(sheet, {
     defval: "",
     range: headerRowIdx,
   });
 
-  // Convert all values to strings for extractRows
   const stringRows = rows.map((r) => {
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(r)) {
@@ -397,7 +687,7 @@ export function parseLayoutText(text: string): ParsedRow[] {
     if (!trimmed) continue;
 
     // Must end with a price: digits, optional comma, dot, two digits
-    const priceMatch = trimmed.match(/([\d,]+\.\d{2})\s*$/);
+    const priceMatch = trimmed.match(/([\d,]+\.\d{1,2})\s*$/);
     if (!priceMatch) continue;
 
     const rawPriceStr = priceMatch[1];
@@ -458,10 +748,7 @@ async function llmExtractFromPdfText(pdfText: string): Promise<ParsedRow[]> {
           },
           {
             role: "user",
-            content: `Extract all product items with their prices from this vendor price list text. For each item extract: itemCode, name, price (number), unit (pack size or unit of measure), brand, category.
-
-Text:
-${chunk}`,
+            content: `Extract all product items with their prices from this vendor price list text. For each item extract: itemCode, name, price (number), unit (pack size or unit of measure), brand, category.\n\nText:\n${chunk}`,
           },
         ],
         response_format: {
@@ -524,6 +811,7 @@ ${chunk}`,
 export function detectVendorFromCsv(text: string): DetectedVendor {
   if (isSyscoCsv(text)) return "sysco";
   if (isPfgCsv(text)) return "pfg";
+  if (isGrecoCsv(text)) return "greco";
   return "generic";
 }
 
@@ -542,11 +830,11 @@ async function llmMatchRows(
       messages: [
         {
           role: "system",
-          content: "You are a helpful assistant that matches vendor product names to a restaurant item database. Respond with valid JSON only.",
+          content: "You are a helpful assistant that matches vendor product names to a restaurant item database. Products may be in Spanish or English. Respond with valid JSON only.",
         },
         {
           role: "user",
-          content: `Match each vendor item to the closest master item. Only include confident matches (>60%).
+          content: `Match each vendor item to the closest master item. Only include confident matches (>60%). Items may be in Spanish — match to English equivalents where appropriate.
 
 MASTER ITEMS:
 ${itemList}
@@ -626,11 +914,28 @@ export function registerPriceUploadRoutes(app: Express) {
       // ── Parse file ─────────────────────────────────────────────────────────
       const fileName = req.file.originalname || "upload";
       const ext = fileName.toLowerCase().split(".").pop() ?? "";
+      const mimeType = req.file.mimetype || "";
 
       let parsedRows: ParsedRow[] = [];
       let detectedVendor: DetectedVendor = "generic";
 
-      if (ext === "pdf") {
+      // ── Image files → Martin Produce AI extraction ─────────────────────────
+      const imageExts = ["jpg", "jpeg", "png", "webp", "heic", "heif"];
+      const imageMimes = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
+
+      if (imageExts.includes(ext) || imageMimes.includes(mimeType)) {
+        detectedVendor = "martin_produce";
+        const imgMime = mimeType || `image/${ext === "jpg" ? "jpeg" : ext}`;
+        parsedRows = await extractPricesFromImage(req.file.buffer, imgMime);
+
+        if (!parsedRows.length) {
+          return res.status(400).json({
+            error: "Could not extract pricing data from this image. Make sure the photo clearly shows product names and prices.",
+          });
+        }
+      }
+      // ── PDF files ──────────────────────────────────────────────────────────
+      else if (ext === "pdf") {
         detectedVendor = "greco"; // PDFs are typically from Greco
         let layoutText = "";
         try {
@@ -665,25 +970,33 @@ export function registerPriceUploadRoutes(app: Express) {
             error: "Could not extract pricing data from this PDF. The file may be image-only or in an unsupported format.",
           });
         }
-      } else if (ext === "xlsx" || ext === "xls") {
+      }
+      // ── Excel files ────────────────────────────────────────────────────────
+      else if (ext === "xlsx" || ext === "xls") {
         const result = parseExcelBuffer(req.file.buffer);
         parsedRows = result.rows;
         detectedVendor = result.vendor;
         if (!parsedRows.length) {
           return res.status(400).json({ error: "No data rows found in Excel file." });
         }
-      } else if (ext === "csv" || ext === "txt" || ext === "tsv") {
+      }
+      // ── CSV/TSV/TXT files ──────────────────────────────────────────────────
+      else if (ext === "csv" || ext === "txt" || ext === "tsv") {
         const text = req.file.buffer.toString("utf-8");
         detectedVendor = detectVendorFromCsv(text);
 
         if (detectedVendor === "sysco") {
           parsedRows = parseSyscoCsv(text);
+        } else if (detectedVendor === "pfg") {
+          parsedRows = parsePfgCsv(text);
+        } else if (detectedVendor === "greco") {
+          parsedRows = parseGrecoCsv(text);
         } else {
           const rows = parseCsvText(text);
           parsedRows = extractRows(rows);
         }
       } else {
-        return res.status(400).json({ error: `Unsupported file type: .${ext}. Please upload a PDF, Excel (.xlsx/.xls), or CSV file.` });
+        return res.status(400).json({ error: `Unsupported file type: .${ext}. Please upload a PDF, Excel (.xlsx/.xls), CSV, or image (JPG/PNG) file.` });
       }
 
       // Filter rows with no price
@@ -704,6 +1017,7 @@ export function registerPriceUploadRoutes(app: Express) {
         rawPackSize?: string;
         price: number;
         priceType?: string;
+        pricedByWeight?: boolean;
         itemId: number;
         itemName: string;
         matchScore: number;
@@ -712,8 +1026,8 @@ export function registerPriceUploadRoutes(app: Express) {
       };
 
       const matched: MatchedRow[] = [];
-      const needsLLM: Array<{ rawName: string; price: number; rawUnit: string; rawPrice: string; rawSuPC?: string; rawBrand?: string; rawCategory?: string; rawPackSize?: string; priceType?: string }> = [];
-      const unmatched: Array<{ rawName: string; rawPrice: string; rawUnit: string; rawSuPC?: string; rawBrand?: string; rawCategory?: string }> = [];
+      const needsLLM: Array<{ rawName: string; price: number; rawUnit: string; rawPrice: string; rawSuPC?: string; rawBrand?: string; rawCategory?: string; rawPackSize?: string; priceType?: string; pricedByWeight?: boolean }> = [];
+      const unmatched: Array<{ rawName: string; rawPrice: string; rawUnit: string; rawSuPC?: string; rawBrand?: string; rawCategory?: string; pricedByWeight?: boolean }> = [];
 
       for (const row of rowsWithPrice) {
         const price = row.price!;
@@ -723,16 +1037,16 @@ export function registerPriceUploadRoutes(app: Express) {
           (i) => normalise(i.name) === normalise(row.rawName)
         );
         if (exactItem) {
-          matched.push({ rawName: row.rawName, rawPrice: row.rawPrice, rawUnit: row.rawUnit, rawSuPC: row.rawSuPC, rawBrand: row.rawBrand, rawCategory: row.rawCategory, rawPackSize: row.rawPackSize, price, priceType: row.priceType, itemId: exactItem.id, itemName: exactItem.name, matchScore: 1, matchMethod: "exact", selected: true });
+          matched.push({ rawName: row.rawName, rawPrice: row.rawPrice, rawUnit: row.rawUnit, rawSuPC: row.rawSuPC, rawBrand: row.rawBrand, rawCategory: row.rawCategory, rawPackSize: row.rawPackSize, price, priceType: row.priceType, pricedByWeight: row.pricedByWeight, itemId: exactItem.id, itemName: exactItem.name, matchScore: 1, matchMethod: "exact", selected: true });
           continue;
         }
 
         // Fuzzy token match
         const fuzzy = bestMatch(row.rawName, dbItems);
         if (fuzzy && fuzzy.score >= 0.5) {
-          matched.push({ rawName: row.rawName, rawPrice: row.rawPrice, rawUnit: row.rawUnit, rawSuPC: row.rawSuPC, rawBrand: row.rawBrand, rawCategory: row.rawCategory, rawPackSize: row.rawPackSize, price, priceType: row.priceType, itemId: fuzzy.item.id, itemName: fuzzy.item.name, matchScore: fuzzy.score, matchMethod: "fuzzy", selected: fuzzy.score >= 0.7 });
+          matched.push({ rawName: row.rawName, rawPrice: row.rawPrice, rawUnit: row.rawUnit, rawSuPC: row.rawSuPC, rawBrand: row.rawBrand, rawCategory: row.rawCategory, rawPackSize: row.rawPackSize, price, priceType: row.priceType, pricedByWeight: row.pricedByWeight, itemId: fuzzy.item.id, itemName: fuzzy.item.name, matchScore: fuzzy.score, matchMethod: "fuzzy", selected: fuzzy.score >= 0.7 });
         } else {
-          needsLLM.push({ rawName: row.rawName, price, rawUnit: row.rawUnit, rawPrice: row.rawPrice, rawSuPC: row.rawSuPC, rawBrand: row.rawBrand, rawCategory: row.rawCategory, rawPackSize: row.rawPackSize, priceType: row.priceType });
+          needsLLM.push({ rawName: row.rawName, price, rawUnit: row.rawUnit, rawPrice: row.rawPrice, rawSuPC: row.rawSuPC, rawBrand: row.rawBrand, rawCategory: row.rawCategory, rawPackSize: row.rawPackSize, priceType: row.priceType, pricedByWeight: row.pricedByWeight });
         }
       }
 
@@ -747,9 +1061,9 @@ export function registerPriceUploadRoutes(app: Express) {
         for (const row of needsLLM) {
           const llm = llmMap.get(row.rawName);
           if (llm) {
-            matched.push({ rawName: row.rawName, rawPrice: row.rawPrice, rawUnit: row.rawUnit, rawSuPC: row.rawSuPC, rawBrand: row.rawBrand, rawCategory: row.rawCategory, rawPackSize: row.rawPackSize, price: llm.price, priceType: row.priceType, itemId: llm.itemId, itemName: llm.matchedName, matchScore: 0.6, matchMethod: "llm", selected: true });
+            matched.push({ rawName: row.rawName, rawPrice: row.rawPrice, rawUnit: row.rawUnit, rawSuPC: row.rawSuPC, rawBrand: row.rawBrand, rawCategory: row.rawCategory, rawPackSize: row.rawPackSize, price: llm.price, priceType: row.priceType, pricedByWeight: row.pricedByWeight, itemId: llm.itemId, itemName: llm.matchedName, matchScore: 0.6, matchMethod: "llm", selected: true });
           } else {
-            unmatched.push({ rawName: row.rawName, rawPrice: row.rawPrice, rawUnit: row.rawUnit, rawSuPC: row.rawSuPC, rawBrand: row.rawBrand, rawCategory: row.rawCategory });
+            unmatched.push({ rawName: row.rawName, rawPrice: row.rawPrice, rawUnit: row.rawUnit, rawSuPC: row.rawSuPC, rawBrand: row.rawBrand, rawCategory: row.rawCategory, pricedByWeight: row.pricedByWeight });
           }
         }
       }

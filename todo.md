@@ -606,3 +606,16 @@
 - [x] Keep existing manual entry option
 - [x] Updated tests for new return shape (157 passing)
 - [x] Save checkpoint and deploy
+
+## Vendor Auto-Detection Phase 2 (Latest)
+
+- [x] Rewrite priceUpload.ts with full vendor auto-detection for all 4 vendors
+- [x] Implement isSyscoCsv() and parseSyscoCsv() for H/F/P row format
+- [x] Implement isPfgCsv() and parsePfgCsv() for PFG/PFS Shawano CSV format with Category Name headers
+- [x] Implement isGrecoCsv() and parseGrecoCsv() for headerless Greco CSV with ALL CAPS descriptions
+- [x] Implement extractPricesFromImage() for Martin Produce AI vision extraction (Spanish products)
+- [x] Update PriceEntryPage.tsx file input to accept image types (.jpg, .jpeg, .png, .webp)
+- [x] Update PriceEntryPage helper text to mention "or photo (JPG/PNG) for Martin Produce"
+- [x] Add comprehensive tests for isSyscoCsv, isPfgCsv, isGrecoCsv, parsePfgCsv, parseGrecoCsv, detectVendorFromCsv
+- [x] All 179 tests passing, 0 TypeScript errors
+- [ ] Deploy when user confirms no additional requirements

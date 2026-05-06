@@ -15,6 +15,13 @@ import {
   extractRows,
   parseLayoutText,
   parseExcelBuffer,
+  isSyscoCsv,
+  parseSyscoCsv,
+  isPfgCsv,
+  parsePfgCsv,
+  isGrecoCsv,
+  parseGrecoCsv,
+  detectVendorFromCsv,
 } from "./priceUpload";
 
 // ─── normalise ────────────────────────────────────────────────────────────────
@@ -286,5 +293,194 @@ describe("parseExcelBuffer", () => {
     const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
     const result = parseExcelBuffer(buf);
     expect(result.rows).toHaveLength(0);
+  });
+});
+
+// ─── isSyscoCsv ───────────────────────────────────────────────────────────────
+
+describe("isSyscoCsv", () => {
+  it("detects Sysco H/F/P format", () => {
+    const csv = `"H","","","","","","","","","","","","","","","",""
+"F","","","","","","","","","","","","","","","",""
+"P","12345","","","","","","","","","BRAND","","CHICKEN BREAST","01 PROTEINS","10.50","8.75","5.25"`;
+    expect(isSyscoCsv(csv)).toBe(true);
+  });
+
+  it("detects Sysco format with SUPC header", () => {
+    const csv = `"H","SUPC","","","","","","","","","","","","","","",""
+"F","","","","","","","","","","","","","","","",""
+"P","12345","","","","","","","","","BRAND","","CHICKEN BREAST","01 PROTEINS","10.50","8.75","5.25"`;
+    expect(isSyscoCsv(csv)).toBe(true);
+  });
+
+  it("returns false for non-Sysco CSV", () => {
+    const csv = `Name,Price,Unit
+Chicken Breast,10.50,case`;
+    expect(isSyscoCsv(csv)).toBe(false);
+  });
+});
+
+// ─── isPfgCsv ─────────────────────────────────────────────────────────────────
+
+describe("isPfgCsv", () => {
+  it("detects PFS Shawano marker", () => {
+    const csv = `PFS Shawano Order Guide
+Category Name,Product Number,Pack Size,Price
+PROTEINS,KG066,25 LB,$45.99
+PROTEINS,KG067,10 LB,$22.50`;
+    expect(isPfgCsv(csv)).toBe(true);
+  });
+
+  it("detects Order Guide marker", () => {
+    const csv = `Order Guide
+Category Name,Product Number,Pack Size,Price
+PROTEINS,KG066,25 LB,$45.99`;
+    expect(isPfgCsv(csv)).toBe(true);
+  });
+
+  it("detects PFG header row with Category Name + Product Number + Pack Size", () => {
+    const csv = `Category Name,Product Number,Pack Size,Price,UOM
+PROTEINS,KG066,25 LB,$45.99,CASE
+PRODUCE,DR422,10 LB,$12.50,CASE`;
+    expect(isPfgCsv(csv)).toBe(true);
+  });
+
+  it("detects PFG-style short codes (KG###, DR###)", () => {
+    const csv = `"KG066","CHICKEN BREAST","25 LB","$45.99"
+"DR422","ROMAINE LETTUCE","10 LB","$12.50"
+"KG067","GROUND BEEF","10 LB","$22.50"`;
+    expect(isPfgCsv(csv)).toBe(true);
+  });
+
+  it("returns false for non-PFG CSV", () => {
+    const csv = `Name,Price,Unit
+Chicken Breast,10.50,case`;
+    expect(isPfgCsv(csv)).toBe(false);
+  });
+});
+
+// ─── parsePfgCsv ──────────────────────────────────────────────────────────────
+
+describe("parsePfgCsv", () => {
+  it("parses PFG CSV with Category Name + Product Number + Pack Size headers", () => {
+    const csv = `Category Name,Product Number,Pack Size,Price,UOM
+PROTEINS,KG066,25 LB,$45.99,CASE
+PRODUCE,DR422,10 LB,$12.50/lb,CASE`;
+    const rows = parsePfgCsv(csv);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].rawName).toBe("PROTEINS");
+    expect(rows[0].price).toBe(45.99);
+    expect(rows[0].rawSuPC).toBe("KG066");
+    expect(rows[0].rawPackSize).toBe("25 LB");
+    expect(rows[1].pricedByWeight).toBe(true);
+  });
+
+  it("handles prices with $ prefix and /lb suffix", () => {
+    const csv = `Category Name,Product Number,Pack Size,Price
+PRODUCE,DR422,10 LB,$12.50/lb`;
+    const rows = parsePfgCsv(csv);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].price).toBe(12.50);
+    expect(rows[0].pricedByWeight).toBe(true);
+  });
+
+  it("skips footer lines (Generated, Disclaimer)", () => {
+    const csv = `Category Name,Product Number,Pack Size,Price
+PROTEINS,KG066,25 LB,$45.99
+Generated: 04/29/2026
+Disclaimer: Prices subject to change`;
+    const rows = parsePfgCsv(csv);
+    expect(rows).toHaveLength(1);
+  });
+
+  it("returns empty array if no header found", () => {
+    const csv = `Random,Data,Here
+Value1,Value2,Value3`;
+    const rows = parsePfgCsv(csv);
+    expect(rows).toHaveLength(0);
+  });
+});
+
+// ─── isGrecoCsv ───────────────────────────────────────────────────────────────
+
+describe("isGrecoCsv", () => {
+  it("detects Greco headerless CSV with ALL CAPS descriptions and Y/N last column", () => {
+    const csv = `10311,MILK WHOLE 1 GALLON,01,02 DAIRY,EACH,4.80,N
+10396,SOUR CREAM 30# PAIL,02,02 DAIRY,PAIL,71.50,N
+506051,CHILI POWDER DARK 5# JUG,03,22 SPICES,JUG,30.99,Y`;
+    expect(isGrecoCsv(csv)).toBe(true);
+  });
+
+  it("returns false for non-Greco CSV", () => {
+    const csv = `Name,Price,Unit
+Chicken Breast,10.50,case`;
+    expect(isGrecoCsv(csv)).toBe(false);
+  });
+
+  it("returns false if descriptions are not ALL CAPS", () => {
+    const csv = `10311,Milk Whole 1 Gallon,01,02 DAIRY,EACH,4.80,N
+10396,Sour Cream 30# Pail,02,02 DAIRY,PAIL,71.50,N`;
+    expect(isGrecoCsv(csv)).toBe(false);
+  });
+});
+
+// ─── parseGrecoCsv ────────────────────────────────────────────────────────────
+
+describe("parseGrecoCsv", () => {
+  it("parses Greco headerless CSV", () => {
+    const csv = `10311,MILK WHOLE 1 GALLON,01,02 DAIRY,EACH,4.80,N
+10396,SOUR CREAM 30# PAIL,02,02 DAIRY,PAIL,71.50,N
+506051,CHILI POWDER DARK 5# JUG,03,22 SPICES,JUG,30.99,Y`;
+    const rows = parseGrecoCsv(csv);
+    expect(rows).toHaveLength(3);
+    expect(rows[0].rawName).toBe("MILK WHOLE 1 GALLON");
+    expect(rows[0].price).toBe(4.80);
+    expect(rows[0].rawSuPC).toBe("10311");
+    expect(rows[0].pricedByWeight).toBe(false);
+    expect(rows[2].pricedByWeight).toBe(true);
+  });
+
+  it("skips rows with invalid Y/N last column", () => {
+    const csv = `10311,MILK WHOLE 1 GALLON,01,02 DAIRY,EACH,4.80,N
+INVALID,ROW,HERE,MISSING,Y/N,COLUMN,X
+10396,SOUR CREAM 30# PAIL,02,02 DAIRY,PAIL,71.50,N`;
+    const rows = parseGrecoCsv(csv);
+    expect(rows).toHaveLength(2);
+  });
+
+  it("returns empty array for empty input", () => {
+    const rows = parseGrecoCsv("");
+    expect(rows).toHaveLength(0);
+  });
+});
+
+// ─── detectVendorFromCsv ──────────────────────────────────────────────────────
+
+describe("detectVendorFromCsv", () => {
+  it("detects Sysco format", () => {
+    const csv = `"H","SUPC","","","","","","","","","","","","","","",""
+"F","","","","","","","","","","","","","","","",""
+"P","12345","","","","","","","","","BRAND","","CHICKEN BREAST","01 PROTEINS","10.50","8.75","5.25"`;
+    expect(detectVendorFromCsv(csv)).toBe("sysco");
+  });
+
+  it("detects PFG format", () => {
+    const csv = `PFS Shawano Order Guide
+Category Name,Product Number,Pack Size,Price
+PROTEINS,KG066,25 LB,$45.99`;
+    expect(detectVendorFromCsv(csv)).toBe("pfg");
+  });
+
+  it("detects Greco format", () => {
+    const csv = `10311,MILK WHOLE 1 GALLON,01,02 DAIRY,EACH,4.80,N
+10396,SOUR CREAM 30# PAIL,02,02 DAIRY,PAIL,71.50,N
+506051,CHILI POWDER DARK 5# JUG,03,22 SPICES,JUG,30.99,Y`;
+    expect(detectVendorFromCsv(csv)).toBe("greco");
+  });
+
+  it("returns generic for unknown format", () => {
+    const csv = `Name,Price,Unit
+Chicken Breast,10.50,case`;
+    expect(detectVendorFromCsv(csv)).toBe("generic");
   });
 });
