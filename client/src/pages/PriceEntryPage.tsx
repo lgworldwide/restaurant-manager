@@ -24,7 +24,11 @@ interface MatchedRow {
   rawPrice: string;
   rawUnit: string;
   rawSuPC?: string;
+  rawBrand?: string;
+  rawCategory?: string;
+  rawPackSize?: string;
   price: number;
+  priceType?: string;
   itemId: number;
   itemName: string;
   matchScore: number;
@@ -34,11 +38,13 @@ interface MatchedRow {
 
 interface PreviewResult {
   matched: MatchedRow[];
-  unmatched: string[];
+  unmatched: Array<{ rawName: string; rawPrice: string; rawUnit: string; rawSuPC?: string; rawBrand?: string; rawCategory?: string } | string>;
   totalRows: number;
+  detectedVendor?: "sysco" | "pfg" | "greco" | "generic";
   vendorId: number;
   weekOf: string;
   restaurantSlug: string;
+  fileName?: string;
 }
 
 // ─── Match confidence badge ───────────────────────────────────────────────────
@@ -80,7 +86,6 @@ function FileUploadTab({
   };
 
   const handleUpload = async () => {
-    if (!selectedVendorId) { toast.error("Select a vendor first"); return; }
     if (!file) { toast.error("Select a file first"); return; }
 
     setLoading(true);
@@ -88,7 +93,7 @@ function FileUploadTab({
       const formData = new FormData();
       formData.append("file", file);
       formData.append("restaurantSlug", slug);
-      formData.append("vendorId", selectedVendorId);
+      if (selectedVendorId) formData.append("vendorId", selectedVendorId);
       formData.append("weekOf", weekOf);
 
       const res = await fetch("/api/prices/upload-preview", {
@@ -101,7 +106,8 @@ function FileUploadTab({
 
       setPreview(data);
       setRows(data.matched);
-      toast.success(`Parsed ${data.totalRows} rows — ${data.matched.length} matched`);
+      const vendorLabel = data.detectedVendor ? ` (${data.detectedVendor.toUpperCase()})` : "";
+      toast.success(`Parsed ${data.totalRows} rows${vendorLabel} — ${data.matched.length} matched`);
     } catch (e: any) {
       toast.error(e.message);
     } finally {
@@ -167,8 +173,8 @@ function FileUploadTab({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="text-xs text-muted-foreground space-y-1">
-            <p>Upload a CSV or PDF price sheet exported from <strong>Sysco</strong>, <strong>PFG</strong>, or any vendor. The system will automatically match items to your inventory and update prices.</p>
-            <p className="text-muted-foreground/70">Supported formats: CSV, TSV, Excel (.xlsx/.xls), PDF</p>
+            <p>Upload a price file from <strong>Sysco</strong>, <strong>PFG</strong>, <strong>Greco</strong>, or any vendor. The system auto-detects the vendor format and matches items to your inventory.</p>
+            <p className="text-muted-foreground/70">Supported: Sysco Shop List/History CSV, PFG CSV, Greco PDF, Excel (.xlsx), or any CSV with item names and prices</p>
           </div>
 
           {/* Drop zone */}
@@ -213,7 +219,7 @@ function FileUploadTab({
           />
 
           <div className="flex justify-end">
-            <Button onClick={handleUpload} disabled={!file || loading || !selectedVendorId}>
+            <Button onClick={handleUpload} disabled={!file || loading}>
               {loading ? (
                 <><span className="animate-spin mr-2">⟳</span>Parsing & Matching…</>
               ) : (
@@ -229,11 +235,16 @@ function FileUploadTab({
         <Card>
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-sm font-semibold">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
                 Preview — {rows.length} items matched
-                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                <span className="text-xs font-normal text-muted-foreground">
                   ({selectedCount} selected)
                 </span>
+                {preview.detectedVendor && (
+                  <Badge className="bg-slate-100 text-slate-700 text-xs ml-1">
+                    {preview.detectedVendor.toUpperCase()}
+                  </Badge>
+                )}
               </CardTitle>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => toggleAll(true)}>
@@ -329,8 +340,10 @@ function FileUploadTab({
           {showUnmatched && (
             <CardContent className="pt-0">
               <div className="flex flex-wrap gap-1.5">
-                {preview.unmatched.map((name, i) => (
-                  <span key={i} className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded">{name}</span>
+                {preview.unmatched.map((item, i) => (
+                  <span key={i} className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded">
+                    {typeof item === "string" ? item : item.rawName}
+                  </span>
                 ))}
               </div>
               <p className="text-xs text-amber-700 mt-2 flex items-center gap-1">

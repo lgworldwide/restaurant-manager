@@ -592,3 +592,17 @@
 - [x] Mobile-friendly, color-coded, real-time feel
 - [x] 157 tests passing, 0 TypeScript errors
 - [x] Save checkpoint and deploy
+
+## Vendor Auto-Detection Price Upload
+
+- [x] Add Sysco H/F/P row parser (detect by first row starting with "H" or second row starting with "F" with "SUPC")
+- [x] Extract SUPC, Pack, Size, Unit, Brand, Desc, Category, Case $, Split $, Per Lb from Sysco format
+- [x] PFG detection (has "Product Number" in header or PFG-style short codes)
+- [x] Greco detection (PDF with layout parsing already works)
+- [x] Generic/Martin Bros fallback parser for unknown CSV/Excel formats
+- [x] Auto-detect vendor from file structure without requiring manual vendor selection
+- [x] Show detected vendor badge in preview UI
+- [x] Store upload date for price history tracking
+- [x] Keep existing manual entry option
+- [x] Updated tests for new return shape (157 passing)
+- [x] Save checkpoint and deploy

@@ -261,7 +261,8 @@ describe("parseExcelBuffer", () => {
       return;
     }
 
-    const rows = parseExcelBuffer(buf);
+    const result = parseExcelBuffer(buf);
+    const rows = result.rows;
     const withPrice = rows.filter((r) => r.price !== null && r.price > 0);
 
     expect(withPrice.length).toBeGreaterThanOrEqual(140);
@@ -284,6 +285,6 @@ describe("parseExcelBuffer", () => {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([]), "Sheet1");
     const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
     const result = parseExcelBuffer(buf);
-    expect(result).toHaveLength(0);
+    expect(result.rows).toHaveLength(0);
   });
 });
