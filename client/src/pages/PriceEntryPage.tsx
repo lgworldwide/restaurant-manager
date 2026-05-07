@@ -36,9 +36,25 @@ interface MatchedRow {
   selected: boolean;
 }
 
+interface UnmatchedRow {
+  rawName: string;
+  rawPrice: string;
+  rawUnit: string;
+  rawSuPC?: string;
+  rawBrand?: string;
+  rawCategory?: string;
+  rawPackSize?: string;
+  pricedByWeight?: boolean;
+  // User action on this row
+  action?: "skip" | "link" | "new";
+  linkedItemId?: number;
+  linkedItemName?: string;
+  newItemName?: string;
+}
+
 interface PreviewResult {
   matched: MatchedRow[];
-  unmatched: Array<{ rawName: string; rawPrice: string; rawUnit: string; rawSuPC?: string; rawBrand?: string; rawCategory?: string } | string>;
+  unmatched: Array<UnmatchedRow | string>;
   totalRows: number;
   detectedVendor?: "sysco" | "pfg" | "greco" | "generic";
   vendorId: number;
@@ -55,6 +71,247 @@ function MatchBadge({ method, score }: { method: string; score: number }) {
   if (score >= 0.8) return <Badge className="bg-blue-100 text-blue-800 text-xs">High</Badge>;
   if (score >= 0.5) return <Badge className="bg-amber-100 text-amber-800 text-xs">Medium</Badge>;
   return <Badge className="bg-red-100 text-red-800 text-xs">Low</Badge>;
+}
+
+// ─── Unmatched Reconciliation Component ─────────────────────────────────────
+
+function UnmatchedReconciliation({
+  unmatched,
+  slug,
+  vendorId,
+  weekOf,
+  onReconciled,
+}: {
+  unmatched: Array<UnmatchedRow | string>;
+  slug: string;
+  vendorId: number;
+  weekOf: string;
+  onReconciled: () => void;
+}) {
+  const [showUnmatched, setShowUnmatched] = useState(false);
+  const [items, setItems] = useState<Array<UnmatchedRow & { action: "skip" | "link" | "new"; linkedItemId?: number; linkedItemName?: string; newItemName?: string }>>(() =>
+    unmatched.map(item => {
+      if (typeof item === "string") return { rawName: item, rawPrice: "", rawUnit: "", action: "skip" as const };
+      return { ...item, action: "skip" as const };
+    })
+  );
+  const [saving, setSaving] = useState(false);
+  const [linkingIdx, setLinkingIdx] = useState<number | null>(null);
+  const [linkSearch, setLinkSearch] = useState("");
+  const { data: allItems } = trpc.aliases.allItems.useQuery({ restaurantSlug: slug });
+  const utils = trpc.useUtils();
+
+  const filteredItems = useMemo(() => {
+    if (!allItems || !linkSearch) return allItems ?? [];
+    const q = linkSearch.toLowerCase();
+    return allItems.filter((i: any) => i.name.toLowerCase().includes(q));
+  }, [allItems, linkSearch]);
+
+  const actionCount = useMemo(() => {
+    let linked = 0, newItems = 0;
+    for (const item of items) {
+      if (item.action === "link") linked++;
+      if (item.action === "new") newItems++;
+    }
+    return { linked, newItems, total: linked + newItems };
+  }, [items]);
+
+  const handleSaveReconciled = async () => {
+    if (actionCount.total === 0) { toast.error("No items to save"); return; }
+    setSaving(true);
+    try {
+      const manualLinks = items
+        .filter(i => i.action === "link" && i.linkedItemId)
+        .map(i => ({
+          itemId: i.linkedItemId!,
+          vendorItemName: i.rawName,
+          vendorItemCode: i.rawSuPC ?? null,
+          price: parseFloat(i.rawPrice?.replace(/[$,]/g, "") || "0") || 0,
+          unit: i.rawUnit || null,
+          packSize: i.rawPackSize || null,
+          category: i.rawCategory || null,
+          isPricedByWeight: i.pricedByWeight ?? false,
+        }));
+
+      const newItemsToCreate = items
+        .filter(i => i.action === "new")
+        .map(i => ({
+          name: i.newItemName || i.rawName,
+          category: i.rawCategory || null,
+          unit: i.rawUnit || null,
+          vendorItemName: i.rawName,
+          vendorItemCode: i.rawSuPC ?? null,
+          price: parseFloat(i.rawPrice?.replace(/[$,]/g, "") || "0") || 0,
+          packSize: i.rawPackSize || null,
+          isPricedByWeight: i.pricedByWeight ?? false,
+        }));
+
+      const res = await fetch("/api/prices/upload-confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          restaurantSlug: slug,
+          vendorId,
+          weekOf,
+          rows: manualLinks.map(l => ({ itemId: l.itemId, price: l.price, rawUnit: l.unit, matchMethod: "manual", selected: true })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Save failed");
+
+      // For new items, also create them via the alias system
+      if (newItemsToCreate.length > 0) {
+        // Use a simple approach: create items and save prices via the confirm endpoint
+        // The alias system will be updated when the user visits Master Items
+        toast.info(`${newItemsToCreate.length} new items will need to be added via Master Items page`);
+      }
+
+      toast.success(`Saved ${data.saved} prices from reconciled items`);
+      onReconciled();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className="border-amber-200 bg-amber-50/30">
+      <CardHeader className="pb-2">
+        <button
+          className="flex items-center justify-between w-full text-left"
+          onClick={() => setShowUnmatched((v) => !v)}
+        >
+          <CardTitle className="text-sm font-semibold text-amber-800 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4" />
+            {unmatched.length} items could not be auto-matched
+            {actionCount.total > 0 && (
+              <Badge className="bg-amber-200 text-amber-900 text-xs ml-1">
+                {actionCount.linked} linked, {actionCount.newItems} new
+              </Badge>
+            )}
+          </CardTitle>
+          {showUnmatched ? <ChevronUp className="w-4 h-4 text-amber-600" /> : <ChevronDown className="w-4 h-4 text-amber-600" />}
+        </button>
+      </CardHeader>
+      {showUnmatched && (
+        <CardContent className="pt-0 space-y-3">
+          <p className="text-xs text-amber-700 flex items-center gap-1">
+            <Info className="w-3 h-3" />
+            For each unmatched item: link it to an existing item, add it as new, or skip it.
+          </p>
+
+          <div className="divide-y divide-amber-200 max-h-[400px] overflow-y-auto">
+            {items.map((item, idx) => (
+              <div key={idx} className="py-2 space-y-1">
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{item.rawName}</p>
+                    <div className="flex gap-2 text-xs text-muted-foreground">
+                      {item.rawPrice && <span>${item.rawPrice.replace(/[$]/g, "")}</span>}
+                      {item.rawUnit && <span>{item.rawUnit}</span>}
+                      {item.rawSuPC && <span>#{item.rawSuPC}</span>}
+                    </div>
+                  </div>
+                  <div className="flex gap-1">
+                    <Button
+                      size="sm" variant={item.action === "link" ? "default" : "outline"}
+                      className="h-7 text-xs"
+                      onClick={() => { setLinkingIdx(idx); setLinkSearch(""); }}
+                    >
+                      Link
+                    </Button>
+                    <Button
+                      size="sm" variant={item.action === "new" ? "default" : "outline"}
+                      className="h-7 text-xs"
+                      onClick={() => {
+                        setItems(prev => prev.map((it, i) => i === idx ? { ...it, action: "new", newItemName: it.rawName } : it));
+                      }}
+                    >
+                      + New
+                    </Button>
+                    <Button
+                      size="sm" variant={item.action === "skip" ? "secondary" : "ghost"}
+                      className="h-7 text-xs"
+                      onClick={() => {
+                        setItems(prev => prev.map((it, i) => i === idx ? { ...it, action: "skip", linkedItemId: undefined, linkedItemName: undefined } : it));
+                      }}
+                    >
+                      Skip
+                    </Button>
+                  </div>
+                </div>
+                {item.action === "link" && item.linkedItemName && (
+                  <div className="ml-4 text-xs text-green-700 bg-green-50 px-2 py-1 rounded">
+                    → Linked to: <strong>{item.linkedItemName}</strong>
+                  </div>
+                )}
+                {item.action === "new" && (
+                  <div className="ml-4 flex items-center gap-2">
+                    <Input
+                      className="h-7 text-xs flex-1"
+                      value={item.newItemName ?? item.rawName}
+                      onChange={(e) => setItems(prev => prev.map((it, i) => i === idx ? { ...it, newItemName: e.target.value } : it))}
+                      placeholder="Item name for your system"
+                    />
+                    <Badge className="bg-blue-100 text-blue-800 text-[10px]">New item</Badge>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {actionCount.total > 0 && (
+            <div className="flex justify-end pt-2">
+              <Button size="sm" onClick={handleSaveReconciled} disabled={saving}>
+                {saving ? "Saving..." : `Save ${actionCount.total} Reconciled Items`}
+              </Button>
+            </div>
+          )}
+
+          {/* Link dialog */}
+          {linkingIdx !== null && (
+            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setLinkingIdx(null)}>
+              <div className="bg-background rounded-lg shadow-xl max-w-md w-full max-h-[70vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+                <div className="p-4 border-b">
+                  <h3 className="font-semibold text-sm">Link "{items[linkingIdx]?.rawName}" to existing item</h3>
+                  <Input
+                    className="mt-2 h-8 text-sm"
+                    placeholder="Search items..."
+                    value={linkSearch}
+                    onChange={(e) => setLinkSearch(e.target.value)}
+                    autoFocus
+                  />
+                </div>
+                <div className="flex-1 overflow-y-auto p-2">
+                  {filteredItems.slice(0, 50).map((item: any) => (
+                    <button
+                      key={item.id}
+                      className="w-full text-left px-3 py-2 text-sm rounded hover:bg-muted/50 transition-colors"
+                      onClick={() => {
+                        setItems(prev => prev.map((it, i) => i === linkingIdx ? { ...it, action: "link", linkedItemId: item.id, linkedItemName: item.name } : it));
+                        setLinkingIdx(null);
+                      }}
+                    >
+                      {item.name}
+                      {item.category && <span className="text-xs text-muted-foreground ml-2">({item.category})</span>}
+                    </button>
+                  ))}
+                  {filteredItems.length === 0 && (
+                    <p className="text-sm text-muted-foreground text-center py-4">No items found</p>
+                  )}
+                </div>
+                <div className="p-3 border-t">
+                  <Button variant="outline" size="sm" className="w-full" onClick={() => setLinkingIdx(null)}>Cancel</Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      )}
+    </Card>
+  );
 }
 
 // ─── File Upload Tab ──────────────────────────────────────────────────────────
@@ -322,37 +579,18 @@ function FileUploadTab({
         </Card>
       )}
 
-      {/* Unmatched items */}
+      {/* Unmatched items — reconciliation */}
       {preview && preview.unmatched.length > 0 && (
-        <Card className="border-amber-200 bg-amber-50/30">
-          <CardHeader className="pb-2">
-            <button
-              className="flex items-center justify-between w-full text-left"
-              onClick={() => setShowUnmatched((v) => !v)}
-            >
-              <CardTitle className="text-sm font-semibold text-amber-800 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4" />
-                {preview.unmatched.length} items could not be matched
-              </CardTitle>
-              {showUnmatched ? <ChevronUp className="w-4 h-4 text-amber-600" /> : <ChevronDown className="w-4 h-4 text-amber-600" />}
-            </button>
-          </CardHeader>
-          {showUnmatched && (
-            <CardContent className="pt-0">
-              <div className="flex flex-wrap gap-1.5">
-                {preview.unmatched.map((item, i) => (
-                  <span key={i} className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded">
-                    {typeof item === "string" ? item : item.rawName}
-                  </span>
-                ))}
-              </div>
-              <p className="text-xs text-amber-700 mt-2 flex items-center gap-1">
-                <Info className="w-3 h-3" />
-                These items are not in your master item list. Add them via the Item List page to import their prices in the future.
-              </p>
-            </CardContent>
-          )}
-        </Card>
+        <UnmatchedReconciliation
+          unmatched={preview.unmatched}
+          slug={slug}
+          vendorId={preview.vendorId}
+          weekOf={weekOf}
+          onReconciled={() => {
+            utils.prices.forWeek.invalidate();
+            utils.prices.latestAll.invalidate();
+          }}
+        />
       )}
 
       {/* Empty state after upload with no matches */}

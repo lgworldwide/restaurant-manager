@@ -293,6 +293,7 @@ export async function runSeed(db: ReturnType<typeof drizzle>) {
     { code: "R", name: "Performance Food Service (PFG)", shortName: "PFG/Reinhart", minOrderAmount: "200.00" },
     { code: "G", name: "Greco and Sons", shortName: "Greco", minOrderAmount: "150.00" },
     { code: "M", name: "Martin Brothers", shortName: "Martin Bros", minOrderAmount: "100.00" },
+    { code: "X", name: "Misc Vendor", shortName: "Misc", minOrderAmount: "0.00" },
   ]);
 
   const allVendors = await db.select().from(vendors);

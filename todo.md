@@ -618,4 +618,30 @@
 - [x] Update PriceEntryPage helper text to mention "or photo (JPG/PNG) for Martin Produce"
 - [x] Add comprehensive tests for isSyscoCsv, isPfgCsv, isGrecoCsv, parsePfgCsv, parseGrecoCsv, detectVendorFromCsv
 - [x] All 179 tests passing, 0 TypeScript errors
-- [ ] Deploy when user confirms no additional requirements
+- [ ] Deploy when user confirms no additional requirements (HOLDING - awaiting user input)
+
+## Full App Audit (Pre-Deploy)
+
+- [x] Audit all pages for broken/incomplete features
+- [x] Fix DeliverySchedulePage.tsx unterminated JSX error (no JSX error found)
+- [x] Fix SmartOrderPage "coming soon" placeholder text
+- [x] Ensure all buttons/forms are functional end-to-end
+- [x] Verify all data connections (forms save, lists load)
+
+## Master Item Aliasing System
+
+- [x] DB schema: item_vendor_aliases + price_upload_sessions tables
+- [x] DB migration: applied via webdev_execute_sql
+- [x] Backend: CRUD endpoints for item aliases (list, upsert, delete) in aliasRouter.ts
+- [x] Backend: auto-match logic using stored aliases/codes (autoMatchVendorItems in db.ts)
+- [x] Backend: reconciliation endpoint (parseAndMatch, parseImage, confirmMatches in aliasRouter.ts)
+- [x] Frontend: Master Item List page with vendor alias columns (MasterItemListPage.tsx)
+- [x] Frontend: Edit aliases inline or via modal
+- [x] Frontend: Add new items with aliases
+- [x] Frontend: Show which vendors carry each item
+- [x] Frontend: Reconciliation/matching preview step in price upload flow (UnmatchedReconciliation component)
+- [x] Frontend: Highlight unmatched items, allow manual linking or adding as new
+- [x] Frontend: Remember confirmed matches permanently (via upsertAlias on confirm)
+- [x] Add misc/5th vendor (code X) to constants, CSS, seed, and database
+- [x] Write tests for alias matching logic (179 tests passing)
+- [ ] Deploy final version

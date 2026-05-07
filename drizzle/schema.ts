@@ -1009,3 +1009,38 @@ export const alcoholIncidents = mysqlTable("alcohol_incidents", {
   notes: text("notes"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
+
+// ─── Master Item Aliases (Vendor-specific names/codes for each item) ─────────
+// Each row maps a master item to its vendor-specific name and product code.
+// Used for auto-matching when vendor price files are uploaded.
+export const itemVendorAliases = mysqlTable("item_vendor_aliases", {
+  id: int("id").autoincrement().primaryKey(),
+  itemId: int("itemId").notNull(),
+  vendorId: int("vendorId").notNull(),
+  vendorItemName: varchar("vendorItemName", { length: 512 }), // What the vendor calls this item
+  vendorItemCode: varchar("vendorItemCode", { length: 64 }),  // SUPC, Product Number, Item Number, etc.
+  isPricedByWeight: boolean("isPricedByWeight").default(false).notNull(),
+  packSize: varchar("packSize", { length: 128 }),             // e.g. "6/12 Cnt", "1 GAL"
+  vendorCategory: varchar("vendorCategory", { length: 128 }), // Category from vendor file
+  lastMatchedAt: timestamp("lastMatchedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ItemVendorAlias = typeof itemVendorAliases.$inferSelect;
+export type InsertItemVendorAlias = typeof itemVendorAliases.$inferInsert;
+
+// ─── Price Upload Sessions (track each file upload for history) ──────────────
+export const priceUploadSessions = mysqlTable("price_upload_sessions", {
+  id: int("id").autoincrement().primaryKey(),
+  restaurantId: int("restaurantId").notNull(),
+  vendorId: int("vendorId").notNull(),
+  fileName: varchar("fileName", { length: 256 }),
+  uploadedAt: timestamp("uploadedAt").defaultNow().notNull(),
+  itemsMatched: int("itemsMatched").default(0).notNull(),
+  itemsUnmatched: int("itemsUnmatched").default(0).notNull(),
+  itemsTotal: int("itemsTotal").default(0).notNull(),
+  status: mysqlEnum("status", ["pending", "confirmed", "cancelled"]).default("pending").notNull(),
+});
+
+export type PriceUploadSession = typeof priceUploadSessions.$inferSelect;

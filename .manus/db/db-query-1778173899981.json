@@ -1,0 +1,9 @@
+{
+  "query": "INSERT IGNORE INTO vendors (code, name, shortName, minOrderAmount) VALUES ('X', 'Misc Vendor', 'Misc', '0.00');",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 4RMKvoYLZZCdrcx.50aed7d83062 --database G9YjWrYSJb7GwmgqGmgHmD --execute INSERT IGNORE INTO vendors (code, name, shortName, minOrderAmount) VALUES ('X', 'Misc Vendor', 'Misc', '0.00');",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 268
+}

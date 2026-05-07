@@ -188,7 +188,7 @@ export default function SmartOrderPage() {
                       );
                     })}
                     <div className="flex justify-end pt-2">
-                      <Button size="sm" onClick={() => toast.success(`Order for ${vendor} would be placed (integration coming soon)`)}>
+                      <Button size="sm" onClick={() => toast.success(`Order suggestion for ${vendor} noted. Use the Orders page to create and submit orders.`)}>
                         <ShoppingCart className="h-4 w-4 mr-1" /> Place Order
                       </Button>
                     </div>

@@ -5,7 +5,7 @@ export const RESTAURANTS = [
 
 export type RestaurantSlug = "sangrias" | "tipsy-taco";
 
-export const VENDOR_CODES = ["S", "R", "G", "M"] as const;
+export const VENDOR_CODES = ["S", "R", "G", "M", "X"] as const;
 export type VendorCode = typeof VENDOR_CODES[number];
 
 export const VENDOR_LABELS: Record<string, string> = {
@@ -13,6 +13,7 @@ export const VENDOR_LABELS: Record<string, string> = {
   R: "PFG/Reinhart",
   G: "Greco",
   M: "Martin Bros",
+  X: "Misc Vendor",
 };
 
 export const VENDOR_COLORS: Record<string, string> = {
@@ -20,6 +21,7 @@ export const VENDOR_COLORS: Record<string, string> = {
   R: "vendor-badge-R",
   G: "vendor-badge-G",
   M: "vendor-badge-M",
+  X: "vendor-badge-X",
 };
 
 export const ORDER_STATUS_LABELS: Record<string, string> = {

@@ -46,6 +46,7 @@ import ChecklistsPage from "./pages/ChecklistsPage";
 import WeddingHubPage from "./pages/WeddingHubPage";
 import TaskTrackerPage from "./pages/TaskTrackerPage";
 import EmployeeTicketsPage from "./pages/EmployeeTicketsPage";
+import MasterItemListPage from "./pages/MasterItemListPage";
 import { trpc } from "@/lib/trpc";
 import { Loader2 } from "lucide-react";
 
@@ -65,6 +66,7 @@ function OwnerManagerRoutes() {
         <Route path="/" component={Dashboard} />
         <Route path="/restaurant/:slug" component={Dashboard} />
         <Route path="/restaurant/:slug/items" component={ItemsPage} />
+        <Route path="/restaurant/:slug/master-items" component={MasterItemListPage} />
         <Route path="/restaurant/:slug/orders" component={OrdersListPage} />
         <Route path="/restaurant/:slug/orders/new" component={OrderEntryPage} />
         <Route path="/restaurant/:slug/orders/:sessionId/quantities" component={OrderEntryPage} />

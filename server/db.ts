@@ -5,6 +5,8 @@ import {
   restaurants, vendors, items, itemVendorPreferences,
   priceEntries, orderSessions, orderItems, orderLineItems,
   vendorDeliverySchedules,
+  itemVendorAliases, InsertItemVendorAlias,
+  priceUploadSessions,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
@@ -322,4 +324,200 @@ export function getWeekStart(date: Date): Date {
   d.setUTCDate(diff);
   d.setUTCHours(0, 0, 0, 0);
   return d;
+}
+
+
+// ─── Item Vendor Aliases ─────────────────────────────────────────────────────
+
+/** Get all aliases for a specific item */
+export async function getAliasesForItem(itemId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(itemVendorAliases).where(eq(itemVendorAliases.itemId, itemId));
+}
+
+/** Get all aliases for a specific vendor (used for auto-matching) */
+export async function getAliasesForVendor(vendorId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(itemVendorAliases).where(eq(itemVendorAliases.vendorId, vendorId));
+}
+
+/** Get all aliases with item and vendor info for a restaurant */
+export async function getAllAliasesForRestaurant(restaurantId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({
+      aliasId: itemVendorAliases.id,
+      itemId: itemVendorAliases.itemId,
+      itemName: items.name,
+      itemCategory: items.category,
+      vendorId: itemVendorAliases.vendorId,
+      vendorCode: vendors.code,
+      vendorName: vendors.name,
+      vendorItemName: itemVendorAliases.vendorItemName,
+      vendorItemCode: itemVendorAliases.vendorItemCode,
+      isPricedByWeight: itemVendorAliases.isPricedByWeight,
+      packSize: itemVendorAliases.packSize,
+      vendorCategory: itemVendorAliases.vendorCategory,
+      lastMatchedAt: itemVendorAliases.lastMatchedAt,
+    })
+    .from(itemVendorAliases)
+    .innerJoin(items, eq(itemVendorAliases.itemId, items.id))
+    .innerJoin(vendors, eq(itemVendorAliases.vendorId, vendors.id))
+    .where(eq(items.restaurantId, restaurantId))
+    .orderBy(asc(items.name), asc(vendors.code));
+}
+
+/** Create or update an alias */
+export async function upsertAlias(data: {
+  itemId: number;
+  vendorId: number;
+  vendorItemName?: string | null;
+  vendorItemCode?: string | null;
+  isPricedByWeight?: boolean;
+  packSize?: string | null;
+  vendorCategory?: string | null;
+}) {
+  const db = await getDb();
+  if (!db) return null;
+
+  // Check if alias already exists for this item+vendor
+  const existing = await db
+    .select()
+    .from(itemVendorAliases)
+    .where(and(eq(itemVendorAliases.itemId, data.itemId), eq(itemVendorAliases.vendorId, data.vendorId)))
+    .limit(1);
+
+  if (existing.length > 0) {
+    await db
+      .update(itemVendorAliases)
+      .set({
+        vendorItemName: data.vendorItemName ?? existing[0].vendorItemName,
+        vendorItemCode: data.vendorItemCode ?? existing[0].vendorItemCode,
+        isPricedByWeight: data.isPricedByWeight ?? existing[0].isPricedByWeight,
+        packSize: data.packSize ?? existing[0].packSize,
+        vendorCategory: data.vendorCategory ?? existing[0].vendorCategory,
+        lastMatchedAt: new Date(),
+      })
+      .where(eq(itemVendorAliases.id, existing[0].id));
+    return existing[0].id;
+  } else {
+    const result = await db.insert(itemVendorAliases).values({
+      itemId: data.itemId,
+      vendorId: data.vendorId,
+      vendorItemName: data.vendorItemName ?? null,
+      vendorItemCode: data.vendorItemCode ?? null,
+      isPricedByWeight: data.isPricedByWeight ?? false,
+      packSize: data.packSize ?? null,
+      vendorCategory: data.vendorCategory ?? null,
+      lastMatchedAt: new Date(),
+    });
+    return result[0].insertId;
+  }
+}
+
+/** Delete an alias */
+export async function deleteAlias(aliasId: number) {
+  const db = await getDb();
+  if (!db) return;
+  await db.delete(itemVendorAliases).where(eq(itemVendorAliases.id, aliasId));
+}
+
+/** Auto-match vendor items to master list using stored aliases */
+export async function autoMatchVendorItems(
+  vendorId: number,
+  restaurantId: number,
+  vendorItems: Array<{ name: string; code?: string; price: number; unit?: string; packSize?: string; category?: string; isPricedByWeight?: boolean }>
+): Promise<{
+  matched: Array<{ vendorItem: typeof vendorItems[0]; itemId: number; itemName: string; aliasId: number; matchType: 'code' | 'name' }>;
+  unmatched: Array<typeof vendorItems[0]>;
+}> {
+  const db = await getDb();
+  if (!db) return { matched: [], unmatched: vendorItems };
+
+  // Get all existing aliases for this vendor
+  const aliases = await db
+    .select()
+    .from(itemVendorAliases)
+    .innerJoin(items, eq(itemVendorAliases.itemId, items.id))
+    .where(and(eq(itemVendorAliases.vendorId, vendorId), eq(items.restaurantId, restaurantId)));
+
+  // Build lookup maps
+  const codeMap = new Map<string, { itemId: number; itemName: string; aliasId: number }>();
+  const nameMap = new Map<string, { itemId: number; itemName: string; aliasId: number }>();
+
+  for (const a of aliases) {
+    if (a.item_vendor_aliases.vendorItemCode) {
+      codeMap.set(a.item_vendor_aliases.vendorItemCode.toLowerCase().trim(), {
+        itemId: a.items.id,
+        itemName: a.items.name,
+        aliasId: a.item_vendor_aliases.id,
+      });
+    }
+    if (a.item_vendor_aliases.vendorItemName) {
+      nameMap.set(a.item_vendor_aliases.vendorItemName.toLowerCase().trim(), {
+        itemId: a.items.id,
+        itemName: a.items.name,
+        aliasId: a.item_vendor_aliases.id,
+      });
+    }
+  }
+
+  const matched: Array<{ vendorItem: typeof vendorItems[0]; itemId: number; itemName: string; aliasId: number; matchType: 'code' | 'name' }> = [];
+  const unmatched: Array<typeof vendorItems[0]> = [];
+
+  for (const vi of vendorItems) {
+    // Try matching by code first
+    if (vi.code) {
+      const byCode = codeMap.get(vi.code.toLowerCase().trim());
+      if (byCode) {
+        matched.push({ vendorItem: vi, ...byCode, matchType: 'code' });
+        continue;
+      }
+    }
+    // Try matching by name
+    const byName = nameMap.get(vi.name.toLowerCase().trim());
+    if (byName) {
+      matched.push({ vendorItem: vi, ...byName, matchType: 'name' });
+      continue;
+    }
+    unmatched.push(vi);
+  }
+
+  return { matched, unmatched };
+}
+
+/** Get all items for a restaurant (for matching UI) */
+export async function getItemsForRestaurant(restaurantId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select()
+    .from(items)
+    .where(and(eq(items.restaurantId, restaurantId), eq(items.isActive, true)))
+    .orderBy(asc(items.name));
+}
+
+/** Create a price upload session */
+export async function createPriceUploadSession(data: {
+  restaurantId: number;
+  vendorId: number;
+  fileName?: string;
+  itemsMatched: number;
+  itemsUnmatched: number;
+  itemsTotal: number;
+}) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.insert(priceUploadSessions).values(data);
+  return result[0].insertId;
+}
+
+/** Update price upload session status */
+export async function updatePriceUploadSessionStatus(sessionId: number, status: 'confirmed' | 'cancelled') {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(priceUploadSessions).set({ status }).where(eq(priceUploadSessions.id, sessionId));
 }

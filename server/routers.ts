@@ -44,6 +44,7 @@ import { taskRequestsRouter } from "./taskRequestsRouter";
 import { employeeTicketsRouter } from "./employeeTicketsRouter";
 import { timecardRouter } from "./timecardRouter";
 import { alcoholSafetyRouter } from "./alcoholSafetyRouter";
+import { aliasRouter } from "./aliasRouter";
 
 export const appRouter = router({
   system: systemRouter,
@@ -2018,5 +2019,6 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
   }),
 
   inventory: inventoryRouter,
+  aliases: aliasRouter,
 });
 export type AppRouter = typeof appRouter;
