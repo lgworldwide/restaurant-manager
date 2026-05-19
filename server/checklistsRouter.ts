@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { router, managerProcedure, protectedProcedure } from "./_core/trpc";
+import { router, managerProcedure, publicProcedure } from "./_core/trpc";
 import { getDb } from "./db";
 import { checklistTemplates, checklistCompletions } from "../drizzle/schema";
 import { eq, and, desc, sql, gte } from "drizzle-orm";
 
 export const checklistsRouter = router({
   // List templates for a restaurant
-  listTemplates: protectedProcedure
+  listTemplates: publicProcedure
     .input(z.object({ restaurantSlug: z.string() }))
     .query(async ({ input }) => {
       const db = (await getDb())!;
@@ -16,7 +16,7 @@ export const checklistsRouter = router({
     }),
 
   // Get single template
-  getTemplate: protectedProcedure
+  getTemplate: publicProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ input }) => {
       const db = (await getDb())!;
@@ -73,7 +73,7 @@ export const checklistsRouter = router({
     }),
 
   // Record completion
-  recordCompletion: protectedProcedure
+  recordCompletion: publicProcedure
     .input(z.object({
       templateId: z.number(),
       restaurantSlug: z.string(),
@@ -110,7 +110,7 @@ export const checklistsRouter = router({
     }),
 
   // List completions (history)
-  listCompletions: protectedProcedure
+  listCompletions: publicProcedure
     .input(z.object({
       restaurantSlug: z.string(),
       templateId: z.number().optional(),
@@ -127,7 +127,7 @@ export const checklistsRouter = router({
     }),
 
   // Dashboard: today's completion status across all checklists
-  getDashboard: protectedProcedure
+  getDashboard: publicProcedure
     .input(z.object({ restaurantSlug: z.string() }))
     .query(async ({ input }) => {
       const db = (await getDb())!;

@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { protectedProcedure, managerProcedure, router } from "./_core/trpc";
+import { publicProcedure, managerProcedure, router } from "./_core/trpc";
 import { getDb } from "./db";
 import { TRPCError } from "@trpc/server";
 
 export const vendorContactsRouter = router({
-  list: protectedProcedure
+  list: publicProcedure
     .input(z.object({ restaurantSlug: z.string().optional() }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -18,7 +18,7 @@ export const vendorContactsRouter = router({
       return rows;
     }),
 
-  getById: protectedProcedure
+  getById: publicProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ input }) => {
       const db = await getDb();

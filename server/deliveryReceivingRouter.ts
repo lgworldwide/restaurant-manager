@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { protectedProcedure, managerProcedure, router } from "./_core/trpc";
+import { publicProcedure, managerProcedure, router } from "./_core/trpc";
 import { getDb } from "./db";
 import { TRPCError } from "@trpc/server";
 
 export const deliveryReceivingRouter = router({
-  list: protectedProcedure
+  list: publicProcedure
     .input(z.object({
       restaurantSlug: z.string(),
       limit: z.number().min(1).max(200).default(50),
@@ -20,7 +20,7 @@ export const deliveryReceivingRouter = router({
         .limit(input.limit);
     }),
 
-  getById: protectedProcedure
+  getById: publicProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -34,7 +34,7 @@ export const deliveryReceivingRouter = router({
       return { ...delivery, items };
     }),
 
-  create: protectedProcedure
+  create: publicProcedure
     .input(z.object({
       restaurantSlug: z.string(),
       vendorName: z.string().min(1),
@@ -86,7 +86,7 @@ export const deliveryReceivingRouter = router({
       return { id: deliveryId };
     }),
 
-  update: protectedProcedure
+  update: publicProcedure
     .input(z.object({
       id: z.number(),
       status: z.enum(["complete", "partial", "issue"]).optional(),
@@ -119,7 +119,7 @@ export const deliveryReceivingRouter = router({
     }),
 
   // Summary for dashboard
-  getRecentSummary: protectedProcedure
+  getRecentSummary: publicProcedure
     .input(z.object({ restaurantSlug: z.string() }))
     .query(async ({ input }) => {
       const db = await getDb();

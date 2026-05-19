@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { protectedProcedure, managerProcedure, router } from "./_core/trpc";
+import { publicProcedure, managerProcedure, router } from "./_core/trpc";
 import { getDb } from "./db";
 import { TRPCError } from "@trpc/server";
 
 export const inventoryRouter = router({
   // ─── Inventory Items CRUD ──────────────────────────────────────────────────
-  list: protectedProcedure
+  list: publicProcedure
     .input(z.object({
       restaurantSlug: z.string(),
       category: z.string().optional(),
@@ -29,7 +29,7 @@ export const inventoryRouter = router({
       return rows;
     }),
 
-  getById: protectedProcedure
+  getById: publicProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -111,7 +111,7 @@ export const inventoryRouter = router({
       return { success: true };
     }),
 
-  getCategories: protectedProcedure
+  getCategories: publicProcedure
     .input(z.object({ restaurantSlug: z.string() }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -125,7 +125,7 @@ export const inventoryRouter = router({
     }),
 
   // ─── Inventory Counts ──────────────────────────────────────────────────────
-  recordCount: protectedProcedure
+  recordCount: publicProcedure
     .input(z.object({
       inventoryItemId: z.number(),
       countedQuantity: z.number().min(0),
@@ -152,7 +152,7 @@ export const inventoryRouter = router({
       return { success: true };
     }),
 
-  recordBulkCount: protectedProcedure
+  recordBulkCount: publicProcedure
     .input(z.object({
       counts: z.array(z.object({
         inventoryItemId: z.number(),
@@ -181,7 +181,7 @@ export const inventoryRouter = router({
       return { success: true, count: input.counts.length };
     }),
 
-  getCountHistory: protectedProcedure
+  getCountHistory: publicProcedure
     .input(z.object({
       inventoryItemId: z.number().optional(),
       restaurantSlug: z.string().optional(),
@@ -342,7 +342,7 @@ export const inventoryRouter = router({
     }),
 
   // ─── Vendor Programs CRUD ──────────────────────────────────────────────────
-  listRebatePrograms: protectedProcedure
+  listRebatePrograms: publicProcedure
     .input(z.object({ vendorId: z.number().optional() }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -420,7 +420,7 @@ export const inventoryRouter = router({
       return { success: true };
     }),
 
-  listVolumeIncentives: protectedProcedure
+  listVolumeIncentives: publicProcedure
     .input(z.object({ vendorId: z.number().optional() }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -494,7 +494,7 @@ export const inventoryRouter = router({
       return { success: true };
     }),
 
-  listTieredPricing: protectedProcedure
+  listTieredPricing: publicProcedure
     .input(z.object({ vendorId: z.number().optional() }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -554,7 +554,7 @@ export const inventoryRouter = router({
       return { success: true };
     }),
 
-  listPromotionalDeals: protectedProcedure
+  listPromotionalDeals: publicProcedure
     .input(z.object({ vendorId: z.number().optional(), activeOnly: z.boolean().optional() }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -635,7 +635,7 @@ export const inventoryRouter = router({
       return { success: true };
     }),
 
-  listMinimumRequirements: protectedProcedure
+  listMinimumRequirements: publicProcedure
     .input(z.object({ vendorId: z.number().optional() }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -719,7 +719,7 @@ export const inventoryRouter = router({
       return { id: result.insertId };
     }),
 
-  listCOGSEntries: protectedProcedure
+  listCOGSEntries: publicProcedure
     .input(z.object({ restaurantSlug: z.string(), limit: z.number().default(20) }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -732,7 +732,7 @@ export const inventoryRouter = router({
         .limit(input.limit);
     }),
 
-  getVarianceReport: protectedProcedure
+  getVarianceReport: publicProcedure
     .input(z.object({ restaurantSlug: z.string() }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -781,7 +781,7 @@ export const inventoryRouter = router({
       return { id: result.insertId };
     }),
 
-  listSalesEntries: protectedProcedure
+  listSalesEntries: publicProcedure
     .input(z.object({ restaurantSlug: z.string(), limit: z.number().default(50) }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -795,7 +795,7 @@ export const inventoryRouter = router({
     }),
 
   // ─── Vendor Spend Dashboard ────────────────────────────────────────────────
-  getVendorSpendSummary: protectedProcedure
+  getVendorSpendSummary: publicProcedure
     .input(z.object({ restaurantSlug: z.string().optional() }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -819,7 +819,7 @@ export const inventoryRouter = router({
     }),
 
   // ─── Inventory Summary/Dashboard ───────────────────────────────────────────
-  getSummary: protectedProcedure
+  getSummary: publicProcedure
     .input(z.object({ restaurantSlug: z.string() }))
     .query(async ({ input }) => {
       const db = await getDb();
@@ -845,7 +845,7 @@ export const inventoryRouter = router({
     }),
 
   // ─── Upload History ─────────────────────────────────────────────────────
-  getUploadHistory: protectedProcedure
+  getUploadHistory: publicProcedure
     .input(z.object({
       restaurantSlug: z.string(),
       limit: z.number().min(1).max(100).default(20),

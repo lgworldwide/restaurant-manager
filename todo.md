@@ -644,4 +644,12 @@
 - [x] Frontend: Remember confirmed matches permanently (via upsertAlias on confirm)
 - [x] Add misc/5th vendor (code X) to constants, CSS, seed, and database
 - [x] Write tests for alias matching logic (179 tests passing)
-- [ ] Deploy final version
+- [x] Deploy final version
+
+## Remove Authentication (Open Access)
+
+- [x] Remove login redirect from DashboardLayout / AppLayout
+- [x] Remove protectedProcedure guards from backend routers (replace with publicProcedure)
+- [x] Remove ctx.user references from procedures (replaced with hardcoded open-access values)
+- [x] Ensure all pages load without auth (0 TypeScript errors, 179 tests passing)
+- [ ] Deploy open-access version

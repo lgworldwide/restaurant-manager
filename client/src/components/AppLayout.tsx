@@ -187,29 +187,9 @@ export default function AppLayout({ children }: Props) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const { data: user } = trpc.auth.me.useQuery(undefined, {
-    retry: false,
-    refetchOnWindowFocus: false,
-  });
-  const utils = trpc.useUtils();
-
-  const userRole: UserRole = (user?.role as UserRole) ?? "user";
-  const userName = user?.name || "User";
-
-  const handleLogout = async () => {
-    try {
-      await fetch("/api/trpc/auth.logout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({}),
-      });
-    } catch {
-      // ignore network errors
-    }
-    // Hard reload to fully clear React state and show login page
-    window.location.href = "/";
-  };
+  // Open access — no auth required
+  const userRole: UserRole = "owner";
+  const userName = "Sarah";
 
   // Auto-close sidebar on route change
   useEffect(() => {
@@ -227,8 +207,7 @@ export default function AppLayout({ children }: Props) {
   }, [sidebarOpen]);
 
   const match = location.match(/^\/restaurant\/([^/]+)/);
-  // For managers assigned to a specific restaurant, default to that restaurant
-  const defaultSlug: RestaurantSlug = (user?.restaurantSlug as RestaurantSlug) || "sangrias";
+  const defaultSlug: RestaurantSlug = "sangrias";
   const activeSlug: RestaurantSlug = (match?.[1] as RestaurantSlug) ?? defaultSlug;
   const navItems = getNavItems(activeSlug, userRole);
   const globalItems = getGlobalNavItems(userRole);
@@ -241,10 +220,8 @@ export default function AppLayout({ children }: Props) {
     return location.startsWith(href);
   };
 
-  // For managers: only show their assigned restaurant
-  const visibleRestaurants = (userRole === "manager" && user?.restaurantSlug)
-    ? RESTAURANTS.filter(r => r.slug === user.restaurantSlug)
-    : RESTAURANTS;
+  // Show all restaurants (open access)
+  const visibleRestaurants = RESTAURANTS;
 
   // Reusable logo block
   const Logo = () => (
@@ -271,21 +248,12 @@ export default function AppLayout({ children }: Props) {
           {userRole}
         </Badge>
       </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="text-sidebar-foreground/40 hover:text-sidebar-foreground h-7 w-7 flex-shrink-0"
-        onClick={handleLogout}
-        title="Sign out"
-      >
-        <LogOut className="w-3.5 h-3.5" />
-      </Button>
+
     </div>
   );
 
-  // Reusable restaurant switcher (hidden for employees)
+  // Reusable restaurant switcher
   const RestaurantSwitcher = ({ onNavigate }: { onNavigate?: () => void }) => {
-    if (userRole === "employee") return null;
     return (
       <div className="px-3 py-3 border-b border-sidebar-border flex-shrink-0">
         <div className="text-xs font-semibold text-sidebar-foreground/40 uppercase tracking-wider mb-2 px-1 select-none">

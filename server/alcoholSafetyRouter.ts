@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { router, protectedProcedure } from "./_core/trpc";
+import { router, publicProcedure } from "./_core/trpc";
 import { getDb } from "./db";
 import { alcoholCertifications, alcoholQuizAttempts, alcoholIncidents } from "../drizzle/schema";
 import { eq, and, desc } from "drizzle-orm";
@@ -160,12 +160,12 @@ export const CERT_VALIDITY_DAYS = 365; // 1 year
 // ─── Router ──────────────────────────────────────────────────────────────────
 export const alcoholSafetyRouter = router({
   // Get quiz questions (without correct answers for the client)
-  getQuizQuestions: protectedProcedure.query(() => {
+  getQuizQuestions: publicProcedure.query(() => {
     return QUIZ_QUESTIONS.map(({ correctIndex, ...q }) => q);
   }),
 
   // Submit quiz attempt
-  submitQuiz: protectedProcedure
+  submitQuiz: publicProcedure
     .input(z.object({
       restaurantSlug: z.string(),
       answers: z.array(z.number()), // array of selected option indices
@@ -174,7 +174,7 @@ export const alcoholSafetyRouter = router({
       const db = await requireDb();
 
       const { restaurantSlug, answers } = input;
-      const employeeId = ctx.user.id;
+      const employeeId = 0; // open access
 
       // Score the quiz
       let score = 0;
@@ -218,7 +218,7 @@ export const alcoholSafetyRouter = router({
     }),
 
   // Get certifications for a restaurant
-  getCertifications: protectedProcedure
+  getCertifications: publicProcedure
     .input(z.object({ restaurantSlug: z.string() }))
     .query(async ({ input }) => {
       const db = await requireDb();
@@ -246,7 +246,7 @@ export const alcoholSafetyRouter = router({
     }),
 
   // Get my certification status
-  getMyCertification: protectedProcedure
+  getMyCertification: publicProcedure
     .input(z.object({ restaurantSlug: z.string() }))
     .query(async ({ ctx, input }) => {
       const db = await requireDb();
@@ -255,7 +255,7 @@ export const alcoholSafetyRouter = router({
         .select()
         .from(alcoholCertifications)
         .where(and(
-          eq(alcoholCertifications.employeeId, ctx.user.id),
+          eq(alcoholCertifications.employeeId, 0),
           eq(alcoholCertifications.restaurantSlug, input.restaurantSlug),
         ))
         .orderBy(desc(alcoholCertifications.completedAt))
@@ -275,7 +275,7 @@ export const alcoholSafetyRouter = router({
     }),
 
   // Get quiz history
-  getQuizHistory: protectedProcedure
+  getQuizHistory: publicProcedure
     .input(z.object({ restaurantSlug: z.string() }))
     .query(async ({ ctx, input }) => {
       const db = await requireDb();
@@ -284,14 +284,14 @@ export const alcoholSafetyRouter = router({
         .select()
         .from(alcoholQuizAttempts)
         .where(and(
-          eq(alcoholQuizAttempts.employeeId, ctx.user.id),
+          eq(alcoholQuizAttempts.employeeId, 0),
           eq(alcoholQuizAttempts.restaurantSlug, input.restaurantSlug),
         ))
         .orderBy(desc(alcoholQuizAttempts.attemptedAt));
     }),
 
   // ─── Incidents ──────────────────────────────────────────────────────────────
-  getIncidents: protectedProcedure
+  getIncidents: publicProcedure
     .input(z.object({ restaurantSlug: z.string() }))
     .query(async ({ input }) => {
       const db = await requireDb();
@@ -303,7 +303,7 @@ export const alcoholSafetyRouter = router({
         .orderBy(desc(alcoholIncidents.createdAt));
     }),
 
-  createIncident: protectedProcedure
+  createIncident: publicProcedure
     .input(z.object({
       restaurantSlug: z.string(),
       date: z.string(),
@@ -322,8 +322,8 @@ export const alcoholSafetyRouter = router({
         restaurantSlug: input.restaurantSlug,
         date: input.date,
         time: input.time ?? null,
-        employeeId: ctx.user.id,
-        employeeName: input.employeeName ?? ctx.user.name ?? "Unknown",
+        employeeId: 0,
+        employeeName: input.employeeName ?? "Sarah",
         incidentType: input.incidentType,
         description: input.description,
         outcome: input.outcome ?? null,
@@ -334,7 +334,7 @@ export const alcoholSafetyRouter = router({
       return { id: result[0].insertId };
     }),
 
-  deleteIncident: protectedProcedure
+  deleteIncident: publicProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ input }) => {
       const db = await requireDb();

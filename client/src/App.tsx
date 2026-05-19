@@ -131,27 +131,7 @@ function EmployeeRoutes() {
 }
 
 function AuthenticatedApp() {
-  const { data: user, isLoading } = trpc.auth.me.useQuery(undefined, {
-    retry: false,
-    refetchOnWindowFocus: false,
-  });
-
-  if (isLoading) return <FullPageLoader />;
-  if (!user) return <LoginPage />;
-
-  const role = user.role;
-
-  // Owner, admin, and manager get full access
-  if (role === "owner" || role === "admin" || role === "manager") {
-    return <OwnerManagerRoutes />;
-  }
-
-  // Employee gets limited access
-  if (role === "employee") {
-    return <EmployeeRoutes />;
-  }
-
-  // Default: treat as owner (for users logged in via Manus OAuth with "user" role)
+  // Open access — no login required
   return <OwnerManagerRoutes />;
 }
 

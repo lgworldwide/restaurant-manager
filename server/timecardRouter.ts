@@ -11,7 +11,7 @@
  *  - imports.list        — audit log of CSV uploads
  */
 import { z } from "zod";
-import { router, protectedProcedure, managerProcedure } from "./_core/trpc";
+import { router, publicProcedure, managerProcedure } from "./_core/trpc";
 import { getDb } from "./db";
 import {
   employees,
@@ -345,7 +345,7 @@ function calculateOvertime(totalHours: number, payRate: number): OvertimeResult 
 export const timecardRouter = router({
   // ── Employees ──────────────────────────────────────────────────────────────
   employees: router({
-    list: protectedProcedure
+    list: publicProcedure
       .input(z.object({ restaurantSlug: z.string() }))
       .query(async ({ input }) => {
         const db = await requireDb();
@@ -365,7 +365,7 @@ export const timecardRouter = router({
 
   // ── Employee Roles ─────────────────────────────────────────────────────────
   roles: router({
-    list: protectedProcedure
+    list: publicProcedure
       .input(z.object({ restaurantSlug: z.string(), employeeId: z.number().optional() }))
       .query(async ({ input }) => {
         const db = await requireDb();
@@ -436,7 +436,7 @@ export const timecardRouter = router({
 
   // ── Timecard Entries ───────────────────────────────────────────────────────
   entries: router({
-    list: protectedProcedure
+    list: publicProcedure
       .input(
         z.object({
           restaurantSlug: z.string(),
@@ -1111,7 +1111,7 @@ export const timecardRouter = router({
 
   // ── Summary ──────────────────────────────────────────────────────────────────────────────────
   summary: router({
-    byWeek: protectedProcedure
+    byWeek: publicProcedure
       .input(
         z.object({
           restaurantSlug: z.string(),
@@ -1240,7 +1240,7 @@ export const timecardRouter = router({
 
   // ── Import History ─────────────────────────────────────────────────────────
   imports: router({
-    list: protectedProcedure
+    list: publicProcedure
       .input(z.object({ restaurantSlug: z.string() }))
       .query(async ({ input }) => {
         const db = await requireDb();

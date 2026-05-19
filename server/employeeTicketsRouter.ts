@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { router, managerProcedure, protectedProcedure } from "./_core/trpc";
+import { router, managerProcedure, publicProcedure } from "./_core/trpc";
 import { getDb } from "./db";
 import { employeeTickets, employeeTicketMessages } from "../drizzle/schema";
 import { eq, and, desc } from "drizzle-orm";
 
 export const employeeTicketsRouter = router({
-  list: protectedProcedure
+  list: publicProcedure
     .input(z.object({ restaurantSlug: z.string(), status: z.string().optional(), myOnly: z.boolean().optional() }))
     .query(async ({ input, ctx }) => {
       const db = (await getDb())!;
@@ -15,7 +15,7 @@ export const employeeTicketsRouter = router({
       return db.select().from(employeeTickets).where(and(...conditions)).orderBy(desc(employeeTickets.createdAt));
     }),
 
-  getById: protectedProcedure
+  getById: publicProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ input, ctx }) => {
       const db = (await getDb())!;
@@ -30,7 +30,7 @@ export const employeeTicketsRouter = router({
       return { ...ticket, messages: filteredMessages };
     }),
 
-  create: protectedProcedure
+  create: publicProcedure
     .input(z.object({
       restaurantSlug: z.string(),
       category: z.string(),
@@ -73,7 +73,7 @@ export const employeeTicketsRouter = router({
       return { success: true };
     }),
 
-  addMessage: protectedProcedure
+  addMessage: publicProcedure
     .input(z.object({
       ticketId: z.number(),
       content: z.string(),
@@ -93,7 +93,7 @@ export const employeeTicketsRouter = router({
       return { id: result.insertId };
     }),
 
-  getSummary: protectedProcedure
+  getSummary: publicProcedure
     .input(z.object({ restaurantSlug: z.string() }))
     .query(async ({ input }) => {
       const db = (await getDb())!;

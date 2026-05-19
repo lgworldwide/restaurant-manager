@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { router, managerProcedure, protectedProcedure } from "./_core/trpc";
+import { router, managerProcedure, publicProcedure } from "./_core/trpc";
 import { invokeLLM } from "./_core/llm";
 import { getDb } from "./db";
 import { weddings, weddingStaffAssignments, weddingFiles } from "../drizzle/schema";
 import { eq, and, desc, gte, lte, sql } from "drizzle-orm";
 
 export const weddingsRouter = router({
-  list: protectedProcedure
+  list: publicProcedure
     .input(z.object({ restaurantSlug: z.string(), pipelineStage: z.string().optional() }))
     .query(async ({ input }) => {
       const db = (await getDb())!;
@@ -15,7 +15,7 @@ export const weddingsRouter = router({
       return db.select().from(weddings).where(and(...conditions)).orderBy(desc(weddings.weddingDate));
     }),
 
-  getById: protectedProcedure
+  getById: publicProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ input }) => {
       const db = (await getDb())!;
@@ -245,7 +245,7 @@ Return ONLY valid JSON matching the schema exactly.`;
     }),
 
   // Pipeline summary for dashboard
-  getPipelineSummary: protectedProcedure
+  getPipelineSummary: publicProcedure
     .input(z.object({ restaurantSlug: z.string() }))
     .query(async ({ input }) => {
       const db = (await getDb())!;

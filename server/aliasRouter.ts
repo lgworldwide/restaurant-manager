@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
+import { publicProcedure, router } from "./_core/trpc";
 import {
   getAliasesForItem,
   getAliasesForVendor,
@@ -37,7 +37,7 @@ export const aliasRouter = router({
     }),
 
   /** Create or update an alias */
-  upsert: protectedProcedure
+  upsert: publicProcedure
     .input(z.object({
       itemId: z.number(),
       vendorId: z.number(),
@@ -53,7 +53,7 @@ export const aliasRouter = router({
     }),
 
   /** Delete an alias */
-  delete: protectedProcedure
+  delete: publicProcedure
     .input(z.object({ aliasId: z.number() }))
     .mutation(async ({ input }) => {
       await deleteAlias(input.aliasId);
@@ -61,7 +61,7 @@ export const aliasRouter = router({
     }),
 
   /** Parse a vendor file and return auto-matched + unmatched items */
-  parseAndMatch: protectedProcedure
+  parseAndMatch: publicProcedure
     .input(z.object({
       restaurantSlug: z.string(),
       vendorId: z.number().optional(), // If not provided, auto-detect
@@ -189,7 +189,7 @@ export const aliasRouter = router({
     }),
 
   /** Parse an image (Martin Produce) and return extracted items */
-  parseImage: protectedProcedure
+  parseImage: publicProcedure
     .input(z.object({
       restaurantSlug: z.string(),
       imageUrl: z.string(),
@@ -286,7 +286,7 @@ Return ONLY the JSON array, no other text.`;
     }),
 
   /** Confirm matched items: save prices and update aliases */
-  confirmMatches: protectedProcedure
+  confirmMatches: publicProcedure
     .input(z.object({
       restaurantSlug: z.string(),
       sessionId: z.number(),
@@ -433,7 +433,7 @@ Return ONLY the JSON array, no other text.`;
     }),
 
   /** Cancel an upload session */
-  cancelSession: protectedProcedure
+  cancelSession: publicProcedure
     .input(z.object({ sessionId: z.number() }))
     .mutation(async ({ input }) => {
       await updatePriceUploadSessionStatus(input.sessionId, "cancelled");

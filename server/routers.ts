@@ -2,7 +2,7 @@ import { z } from "zod";
 import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, protectedProcedure, adminProcedure, managerProcedure, router } from "./_core/trpc";
+import { publicProcedure, adminProcedure, managerProcedure, router } from "./_core/trpc";
 import { loginWithPassword, createAccount, listAccounts, updateAccountPassword, setAccountActive } from "./customAuth";
 import { TRPCError } from "@trpc/server";
 import { invokeLLM } from "./_core/llm";
@@ -97,14 +97,11 @@ export const appRouter = router({
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
       return { success: true } as const;
     }),
-    // Account management (owner only)
-    listAccounts: protectedProcedure.query(async ({ ctx }) => {
-      if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
-        throw new TRPCError({ code: "FORBIDDEN", message: "Owner access required" });
-      }
+    // Account management (open access)
+    listAccounts: publicProcedure.query(async () => {
       return listAccounts();
     }),
-    createAccount: protectedProcedure
+    createAccount: publicProcedure
       .input(z.object({
         username: z.string().min(1),
         password: z.string().min(4),
@@ -113,27 +110,18 @@ export const appRouter = router({
         restaurantSlug: z.string().nullable().optional(),
         employeeId: z.number().nullable().optional(),
       }))
-      .mutation(async ({ input, ctx }) => {
-        if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
-          throw new TRPCError({ code: "FORBIDDEN", message: "Owner access required" });
-        }
+      .mutation(async ({ input }) => {
         return createAccount(input);
       }),
-    updatePassword: protectedProcedure
+    updatePassword: publicProcedure
       .input(z.object({ username: z.string(), newPassword: z.string().min(4) }))
-      .mutation(async ({ input, ctx }) => {
-        if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
-          throw new TRPCError({ code: "FORBIDDEN", message: "Owner access required" });
-        }
+      .mutation(async ({ input }) => {
         await updateAccountPassword(input.username, input.newPassword);
         return { success: true };
       }),
-    toggleAccount: protectedProcedure
+    toggleAccount: publicProcedure
       .input(z.object({ username: z.string(), isActive: z.boolean() }))
-      .mutation(async ({ input, ctx }) => {
-        if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
-          throw new TRPCError({ code: "FORBIDDEN", message: "Owner access required" });
-        }
+      .mutation(async ({ input }) => {
         await setAccountActive(input.username, input.isActive);
         return { success: true };
       }),
@@ -161,7 +149,7 @@ export const appRouter = router({
     list: publicProcedure.query(async () => {
       return getAllVendors();
     }),
-    updateMinimum: protectedProcedure
+    updateMinimum: publicProcedure
       .input(z.object({ vendorId: z.number(), minOrderAmount: z.string() }))
       .mutation(async ({ input }) => {
         await updateVendorMinimum(input.vendorId, input.minOrderAmount);
@@ -219,7 +207,7 @@ export const appRouter = router({
 
   // ─── Prices ────────────────────────────────────────────────────────────────
   prices: router({
-    enterManual: protectedProcedure
+    enterManual: publicProcedure
       .input(z.object({
         restaurantSlug: z.string(),
         vendorId: z.number(),
@@ -251,7 +239,7 @@ export const appRouter = router({
         return { success: true, count };
       }),
 
-    enterBulk: protectedProcedure
+    enterBulk: publicProcedure
       .input(z.object({
         restaurantSlug: z.string(),
         vendorId: z.number(),
@@ -301,7 +289,7 @@ export const appRouter = router({
         return { success: true, count, errors };
       }),
 
-    extractFromImage: protectedProcedure
+    extractFromImage: publicProcedure
       .input(z.object({
         restaurantSlug: z.string(),
         vendorId: z.number(),
@@ -372,7 +360,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { success: true, count, errors, extracted: savedItems };
       }),
 
-    uploadImage: protectedProcedure
+    uploadImage: publicProcedure
       .input(z.object({
         filename: z.string(),
         contentType: z.string(),
@@ -457,7 +445,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
 
   // ─── Orders ────────────────────────────────────────────────────────────────
   orders: router({
-    create: protectedProcedure
+    create: publicProcedure
       .input(z.object({ restaurantSlug: z.string(), weekOf: z.string(), notes: z.string().optional() }))
       .mutation(async ({ input }) => {
         const restaurant = await getRestaurantBySlug(input.restaurantSlug);
@@ -480,7 +468,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return getOrderSession(input.sessionId);
       }),
 
-    setQuantities: protectedProcedure
+    setQuantities: publicProcedure
       .input(z.object({
         sessionId: z.number(),
         items: z.array(z.object({
@@ -508,7 +496,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return getOrderItems(input.sessionId);
       }),
 
-    optimize: protectedProcedure
+    optimize: publicProcedure
       .input(z.object({ sessionId: z.number() }))
       .mutation(async ({ input }) => {
         const session = await getOrderSession(input.sessionId);
@@ -605,7 +593,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         }));
       }),
 
-    overrideVendor: protectedProcedure
+    overrideVendor: publicProcedure
       .input(z.object({
         lineItemId: z.number(),
         newVendorId: z.number(),
@@ -616,7 +604,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { success: true };
       }),
 
-    approve: protectedProcedure
+    approve: publicProcedure
       .input(z.object({ sessionId: z.number() }))
       .mutation(async ({ input }) => {
         await approveAllLineItems(input.sessionId);
@@ -624,7 +612,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { success: true };
       }),
 
-     finalize: protectedProcedure
+     finalize: publicProcedure
       .input(z.object({ sessionId: z.number() }))
       .mutation(async ({ input }) => {
         await updateOrderSessionStatus(input.sessionId, "finalized");
@@ -977,7 +965,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
           .orderBy(cateringInventory.sortOrder, cateringInventory.category, cateringInventory.name);
       }),
 
-    updateInventoryQty: protectedProcedure
+    updateInventoryQty: publicProcedure
       .input(z.object({
         id: z.number(),
         currentQty: z.string(),
@@ -1034,7 +1022,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { event, packingItems };
       }),
 
-    createEvent: protectedProcedure
+    createEvent: publicProcedure
       .input(z.object({
         eventName: z.string(),
         clientName: z.string(),
@@ -1060,7 +1048,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { id: (result as any).insertId };
       }),
 
-    updateEvent: protectedProcedure
+    updateEvent: publicProcedure
       .input(z.object({
         id: z.number(),
         eventName: z.string().optional(),
@@ -1085,7 +1073,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { success: true };
       }),
 
-    deleteEvent: protectedProcedure
+    deleteEvent: publicProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1098,7 +1086,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // ── Packing Items ─────────────────────────────────────────────────────────
-    addPackingItem: protectedProcedure
+    addPackingItem: publicProcedure
       .input(z.object({
         eventId: z.number(),
         itemName: z.string(),
@@ -1115,7 +1103,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { id: (result as any).insertId };
       }),
 
-    updatePackingItem: protectedProcedure
+    updatePackingItem: publicProcedure
       .input(z.object({
         id: z.number(),
         itemName: z.string().optional(),
@@ -1135,7 +1123,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { success: true };
       }),
 
-    deletePackingItem: protectedProcedure
+    deletePackingItem: publicProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1147,7 +1135,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // ── Packing Workflow (two-step approval) ──────────────────────────────────
-    kitchenConfirm: protectedProcedure
+    kitchenConfirm: publicProcedure
       .input(z.object({ eventId: z.number(), confirmedBy: z.string() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1162,7 +1150,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { success: true };
       }),
 
-    driverConfirm: protectedProcedure
+    driverConfirm: publicProcedure
       .input(z.object({ eventId: z.number(), confirmedBy: z.string() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1177,7 +1165,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { success: true };
       }),
 
-    markDelivered: protectedProcedure
+    markDelivered: publicProcedure
       .input(z.object({ eventId: z.number(), driverName: z.string(), notes: z.string().optional() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1193,7 +1181,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { success: true };
       }),
 
-    claimDelivery: protectedProcedure
+    claimDelivery: publicProcedure
       .input(z.object({ eventId: z.number(), driverName: z.string() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1220,7 +1208,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         await conn.end();
         return rows as any[];
       }),
-    claimShift: protectedProcedure
+    claimShift: publicProcedure
       .input(z.object({ eventId: z.number(), role: z.string().default("driver"), notes: z.string().optional() }))
       .mutation(async ({ input, ctx }) => {
         const db = await getDb();
@@ -1228,24 +1216,24 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const { default: mysql } = await import("mysql2/promise");
         const conn = await mysql.createConnection(process.env.DATABASE_URL!);
         // Check if already claimed
-        const [existing] = await conn.execute("SELECT id FROM catering_staff_claims WHERE eventId = ? AND userId = ?", [input.eventId, ctx.user.openId]);
+        const [existing] = await conn.execute("SELECT id FROM catering_staff_claims WHERE eventId = ? AND userId = ?", [input.eventId, "open-access"]);
         if ((existing as any[]).length > 0) {
           await conn.end();
           throw new Error("You have already claimed this shift");
         }
         await conn.execute(
           "INSERT INTO catering_staff_claims (eventId, userId, userName, role, notes) VALUES (?, ?, ?, ?, ?)",
-          [input.eventId, ctx.user.openId, ctx.user.name, input.role, input.notes ?? null]
+          [input.eventId, "open-access", "Sarah", input.role, input.notes ?? null]
         );
         await conn.end();
         return { success: true };
       }),
-    unclaimShift: protectedProcedure
+    unclaimShift: publicProcedure
       .input(z.object({ eventId: z.number() }))
       .mutation(async ({ input, ctx }) => {
         const { default: mysql } = await import("mysql2/promise");
         const conn = await mysql.createConnection(process.env.DATABASE_URL!);
-        await conn.execute("DELETE FROM catering_staff_claims WHERE eventId = ? AND userId = ?", [input.eventId, ctx.user.openId]);
+        await conn.execute("DELETE FROM catering_staff_claims WHERE eventId = ? AND userId = ?", [input.eventId, "open-access"]);
         await conn.end();
         return { success: true };
       }),
@@ -1260,7 +1248,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         await conn.end();
         return rows as any[];
       }),
-    assignVehicle: protectedProcedure
+    assignVehicle: publicProcedure
       .input(z.object({ eventId: z.number(), vehicleId: z.number().nullable(), vehicleNote: z.string().optional(), isPersonalCar: z.boolean().default(false) }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1276,7 +1264,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // ── Driver Location Tracking ──────────────────────────────────────────────
-    updateDriverLocation: protectedProcedure
+    updateDriverLocation: publicProcedure
       .input(z.object({ latitude: z.number(), longitude: z.number(), eventId: z.number().optional(), heading: z.number().optional(), speed: z.number().optional() }))
       .mutation(async ({ input, ctx }) => {
         const { default: mysql } = await import("mysql2/promise");
@@ -1285,7 +1273,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
           `INSERT INTO catering_driver_locations (userId, userName, eventId, latitude, longitude, heading, speed)
            VALUES (?, ?, ?, ?, ?, ?, ?)
            ON DUPLICATE KEY UPDATE userName=VALUES(userName), eventId=VALUES(eventId), latitude=VALUES(latitude), longitude=VALUES(longitude), heading=VALUES(heading), speed=VALUES(speed), updatedAt=NOW()`,
-          [ctx.user.openId, ctx.user.name, input.eventId ?? null, input.latitude, input.longitude, input.heading ?? null, input.speed ?? null]
+          ["open-access", "Sarah", input.eventId ?? null, input.latitude, input.longitude, input.heading ?? null, input.speed ?? null]
         );
         await conn.end();
         return { success: true };
@@ -1301,7 +1289,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // ── Update event with new fields ──────────────────────────────────────────
-    updateEventMeta: protectedProcedure
+    updateEventMeta: publicProcedure
       .input(z.object({
         id: z.number(),
         eventType: z.string().optional(),
@@ -1323,7 +1311,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
 
   // ─── Employee Management ──────────────────────────────────────
   employees: router({
-    list: protectedProcedure
+    list: publicProcedure
       .input(z.object({ restaurantSlug: z.string() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1332,7 +1320,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const { eq, and } = await import("drizzle-orm");
         return db.select().from(employees).where(and(eq(employees.restaurantSlug, input.restaurantSlug), eq(employees.isActive, true))).orderBy(employees.lastName);
       }),
-    getById: protectedProcedure
+    getById: publicProcedure
       .input(z.object({ id: z.number() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1342,7 +1330,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const rows = await db.select().from(employees).where(eq(employees.id, input.id));
         return rows[0] || null;
       }),
-    create: protectedProcedure
+    create: publicProcedure
       .input(z.object({
         restaurantSlug: z.string(),
         firstName: z.string(),
@@ -1361,7 +1349,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const result = await db.insert(employees).values({ ...input, hireDate: new Date(input.hireDate) });
         return { id: result[0].insertId };
       }),
-    update: protectedProcedure
+    update: publicProcedure
       .input(z.object({
         id: z.number(),
         firstName: z.string().optional(),
@@ -1388,7 +1376,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         await db.update(employees).set(updates).where(eq(employees.id, id));
         return { success: true };
       }),
-    delete: protectedProcedure
+    delete: publicProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1400,7 +1388,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // Credentials
-    listCredentials: protectedProcedure
+    listCredentials: publicProcedure
       .input(z.object({ employeeId: z.number() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1409,7 +1397,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const { eq } = await import("drizzle-orm");
         return db.select().from(employeeCredentials).where(eq(employeeCredentials.employeeId, input.employeeId));
       }),
-    createCredential: protectedProcedure
+    createCredential: publicProcedure
       .input(z.object({
         employeeId: z.number(),
         type: z.string(),
@@ -1428,7 +1416,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const result = await db.insert(employeeCredentials).values(vals);
         return { id: result[0].insertId };
       }),
-    deleteCredential: protectedProcedure
+    deleteCredential: publicProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1440,7 +1428,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // Evaluation Criteria
-    listCriteria: protectedProcedure
+    listCriteria: publicProcedure
       .input(z.object({ restaurantSlug: z.string() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1449,7 +1437,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const { eq, and } = await import("drizzle-orm");
         return db.select().from(evaluationCriteria).where(and(eq(evaluationCriteria.restaurantSlug, input.restaurantSlug), eq(evaluationCriteria.isActive, true))).orderBy(evaluationCriteria.sortOrder);
       }),
-    createCriteria: protectedProcedure
+    createCriteria: publicProcedure
       .input(z.object({ restaurantSlug: z.string(), category: z.string(), name: z.string(), sortOrder: z.number().optional() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1458,7 +1446,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const result = await db.insert(evaluationCriteria).values(input);
         return { id: result[0].insertId };
       }),
-    updateCriteria: protectedProcedure
+    updateCriteria: publicProcedure
       .input(z.object({ id: z.number(), name: z.string().optional(), category: z.string().optional(), sortOrder: z.number().optional(), isActive: z.boolean().optional() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1471,7 +1459,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // Evaluations
-    listEvaluations: protectedProcedure
+    listEvaluations: publicProcedure
       .input(z.object({ employeeId: z.number() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1480,7 +1468,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const { eq, desc } = await import("drizzle-orm");
         return db.select().from(evaluations).where(eq(evaluations.employeeId, input.employeeId)).orderBy(desc(evaluations.evaluationDate));
       }),
-    getEvaluation: protectedProcedure
+    getEvaluation: publicProcedure
       .input(z.object({ id: z.number() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1492,7 +1480,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const scores = await db.select().from(evaluationScores).where(eq(evaluationScores.evaluationId, input.id));
         return { ...evalRows[0], scores };
       }),
-    createEvaluation: protectedProcedure
+    createEvaluation: publicProcedure
       .input(z.object({
         employeeId: z.number(),
         evaluatorName: z.string(),
@@ -1520,7 +1508,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // Sales Metrics
-    listSalesMetrics: protectedProcedure
+    listSalesMetrics: publicProcedure
       .input(z.object({ employeeId: z.number() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1529,7 +1517,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const { eq, desc } = await import("drizzle-orm");
         return db.select().from(employeeSalesMetrics).where(eq(employeeSalesMetrics.employeeId, input.employeeId)).orderBy(desc(employeeSalesMetrics.shiftDate));
       }),
-    addSalesMetric: protectedProcedure
+    addSalesMetric: publicProcedure
       .input(z.object({
         employeeId: z.number(),
         shiftDate: z.string(),
@@ -1546,7 +1534,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         await db.insert(employeeSalesMetrics).values({ ...input, shiftDate: new Date(input.shiftDate), totalSales: String(input.totalSales) });
         return { success: true };
       }),
-    bulkAddSalesMetrics: protectedProcedure
+    bulkAddSalesMetrics: publicProcedure
       .input(z.object({
         metrics: z.array(z.object({
           employeeId: z.number(),
@@ -1568,7 +1556,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // Leaderboard
-    leaderboard: protectedProcedure
+    leaderboard: publicProcedure
       .input(z.object({ restaurantSlug: z.string() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1585,7 +1573,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // ─── Shifts ─────────────────────────────────────────────────
-    listShifts: protectedProcedure
+    listShifts: publicProcedure
       .input(z.object({ restaurantSlug: z.string(), weekStart: z.string(), weekEnd: z.string() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1605,7 +1593,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         }
         return result;
       }),
-    createShift: protectedProcedure
+    createShift: publicProcedure
       .input(z.object({
         restaurantSlug: z.string(),
         shiftDate: z.string(),
@@ -1623,7 +1611,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const result = await db.insert(shifts).values({ ...input, shiftDate: new Date(input.shiftDate) });
         return { id: result[0].insertId };
       }),
-    updateShift: protectedProcedure
+    updateShift: publicProcedure
       .input(z.object({
         id: z.number(),
         startTime: z.string().optional(),
@@ -1642,7 +1630,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         await db.update(shifts).set(rest).where(eq(shifts.id, id));
         return { success: true };
       }),
-    deleteShift: protectedProcedure
+    deleteShift: publicProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1653,7 +1641,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         await db.delete(shifts).where(eq(shifts.id, input.id));
         return { success: true };
       }),
-    assignShift: protectedProcedure
+    assignShift: publicProcedure
       .input(z.object({ shiftId: z.number(), employeeId: z.number(), assignedBy: z.string().optional() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1668,7 +1656,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         }
         return { success: true };
       }),
-    claimShift: protectedProcedure
+    claimShift: publicProcedure
       .input(z.object({ shiftId: z.number(), employeeId: z.number() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1683,7 +1671,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         }
         return { success: true };
       }),
-    removeAssignment: protectedProcedure
+    removeAssignment: publicProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1703,7 +1691,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // Availability
-    listAvailability: protectedProcedure
+    listAvailability: publicProcedure
       .input(z.object({ employeeId: z.number() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1712,7 +1700,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const { eq } = await import("drizzle-orm");
         return db.select().from(employeeAvailability).where(eq(employeeAvailability.employeeId, input.employeeId)).orderBy(employeeAvailability.dayOfWeek);
       }),
-    setAvailability: protectedProcedure
+    setAvailability: publicProcedure
       .input(z.object({
         employeeId: z.number(),
         availability: z.array(z.object({ dayOfWeek: z.number(), startTime: z.string(), endTime: z.string(), isAvailable: z.boolean() })),
@@ -1728,7 +1716,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         }
         return { success: true };
       }),
-    allAvailability: protectedProcedure
+    allAvailability: publicProcedure
       .input(z.object({ restaurantSlug: z.string() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1745,7 +1733,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // Swap Requests
-    requestSwap: protectedProcedure
+    requestSwap: publicProcedure
       .input(z.object({ shiftAssignmentId: z.number(), requestedById: z.number(), targetEmployeeId: z.number().optional(), reason: z.string().optional() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1756,7 +1744,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         await db.update(shiftAssignments).set({ status: "swap_requested" }).where(eq(shiftAssignments.id, input.shiftAssignmentId));
         return { success: true };
       }),
-    listSwapRequests: protectedProcedure
+    listSwapRequests: publicProcedure
       .input(z.object({ restaurantSlug: z.string() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1775,7 +1763,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         }
         return result;
       }),
-    resolveSwap: protectedProcedure
+    resolveSwap: publicProcedure
       .input(z.object({ id: z.number(), status: z.string(), managerNotes: z.string().optional() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1794,7 +1782,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // ── Health & Safety ──────────────────────────────────────────────────────
-    getHealthSafety: protectedProcedure
+    getHealthSafety: publicProcedure
       .input(z.object({ employeeId: z.number() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1805,7 +1793,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return rows[0] || null;
       }),
 
-    upsertHealthSafety: protectedProcedure
+    upsertHealthSafety: publicProcedure
       .input(z.object({
         employeeId: z.number(),
         allergies: z.array(z.string()).optional(),
@@ -1839,7 +1827,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         return { success: true };
       }),
     // ── Shift Templates ──────────────────────────────────────────────
-    listShiftTemplates: protectedProcedure
+    listShiftTemplates: publicProcedure
       .input(z.object({ restaurantSlug: z.string() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1848,7 +1836,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const { eq } = await import("drizzle-orm");
         return db.select().from(shiftTemplates).where(eq(shiftTemplates.restaurantSlug, input.restaurantSlug));
       }),
-    createShiftTemplate: protectedProcedure
+    createShiftTemplate: publicProcedure
       .input(z.object({
         restaurantSlug: z.string(),
         name: z.string(),
@@ -1861,7 +1849,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const [result] = await db.insert(shiftTemplates).values(input);
         return { id: result.insertId };
       }),
-    deleteShiftTemplate: protectedProcedure
+    deleteShiftTemplate: publicProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1871,7 +1859,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         await db.delete(shiftTemplates).where(eq(shiftTemplates.id, input.id));
         return { success: true };
       }),
-    applyShiftTemplate: protectedProcedure
+    applyShiftTemplate: publicProcedure
       .input(z.object({
         restaurantSlug: z.string(),
         templateId: z.number(),
@@ -1904,7 +1892,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // ── Manager Checkout Verification ────────────────────────────────
-    verifyCheckout: protectedProcedure
+    verifyCheckout: publicProcedure
       .input(z.object({ shiftId: z.number(), verifiedBy: z.string() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1918,7 +1906,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         }).where(eq(shifts.id, input.shiftId));
         return { success: true };
       }),
-    requestCheckout: protectedProcedure
+    requestCheckout: publicProcedure
       .input(z.object({ shiftId: z.number() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -1930,7 +1918,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // ── CSV Schedule Upload ──────────────────────────────────────────
-    importScheduleFromCSV: protectedProcedure
+    importScheduleFromCSV: publicProcedure
       .input(z.object({
         restaurantSlug: z.string(),
         rows: z.array(z.object({
@@ -1981,7 +1969,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
       }),
 
     // ── Employee License Upload ──────────────────────────────────────
-    listLicenseFiles: protectedProcedure
+    listLicenseFiles: publicProcedure
       .input(z.object({ employeeId: z.number() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -1990,7 +1978,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const { eq } = await import("drizzle-orm");
         return db.select().from(employeeLicenseFiles).where(eq(employeeLicenseFiles.employeeId, input.employeeId));
       }),
-    addLicenseFile: protectedProcedure
+    addLicenseFile: publicProcedure
       .input(z.object({
         employeeId: z.number(),
         credentialId: z.number().optional(),
@@ -2006,7 +1994,7 @@ Only include items where you can clearly read a price. Return ONLY the JSON arra
         const [result] = await db.insert(employeeLicenseFiles).values(input);
         return { id: result.insertId };
       }),
-    removeLicenseFile: protectedProcedure
+    removeLicenseFile: publicProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ input }) => {
         const db = await getDb();

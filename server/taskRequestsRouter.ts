@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { router, managerProcedure, protectedProcedure } from "./_core/trpc";
+import { router, managerProcedure, publicProcedure } from "./_core/trpc";
 import { getDb } from "./db";
 import { taskRequests, taskRequestNotes, taskRequestFiles } from "../drizzle/schema";
 import { eq, and, desc } from "drizzle-orm";
 
 export const taskRequestsRouter = router({
-  list: protectedProcedure
+  list: publicProcedure
     .input(z.object({ restaurantSlug: z.string(), status: z.string().optional(), category: z.string().optional() }))
     .query(async ({ input }) => {
       const db = (await getDb())!;
@@ -15,7 +15,7 @@ export const taskRequestsRouter = router({
       return db.select().from(taskRequests).where(and(...conditions)).orderBy(desc(taskRequests.createdAt));
     }),
 
-  getById: protectedProcedure
+  getById: publicProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ input }) => {
       const db = (await getDb())!;
@@ -26,7 +26,7 @@ export const taskRequestsRouter = router({
       return { ...task, notes, files };
     }),
 
-  create: protectedProcedure
+  create: publicProcedure
     .input(z.object({
       restaurantSlug: z.string(),
       category: z.string(),
@@ -91,7 +91,7 @@ export const taskRequestsRouter = router({
       return { success: true };
     }),
 
-  addNote: protectedProcedure
+  addNote: publicProcedure
     .input(z.object({ taskRequestId: z.number(), authorName: z.string(), content: z.string() }))
     .mutation(async ({ input }) => {
       const db = (await getDb())!;
@@ -103,7 +103,7 @@ export const taskRequestsRouter = router({
       return { id: result.insertId };
     }),
 
-  addFile: protectedProcedure
+  addFile: publicProcedure
     .input(z.object({ taskRequestId: z.number(), fileUrl: z.string(), fileKey: z.string(), fileName: z.string().optional() }))
     .mutation(async ({ input }) => {
       const db = (await getDb())!;
@@ -116,7 +116,7 @@ export const taskRequestsRouter = router({
       return { id: result.insertId };
     }),
 
-  getSummary: protectedProcedure
+  getSummary: publicProcedure
     .input(z.object({ restaurantSlug: z.string() }))
     .query(async ({ input }) => {
       const db = (await getDb())!;
