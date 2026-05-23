@@ -652,4 +652,4 @@
 - [x] Remove protectedProcedure guards from backend routers (replace with publicProcedure)
 - [x] Remove ctx.user references from procedures (replaced with hardcoded open-access values)
 - [x] Ensure all pages load without auth (0 TypeScript errors, 179 tests passing)
-- [ ] Deploy open-access version
+- [x] Deploy open-access version
